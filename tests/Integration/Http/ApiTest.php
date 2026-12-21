@@ -486,7 +486,7 @@ final class ApiTest extends HttpTestCase
         $response = $this->send(
             'GET',
             '/tipp-years/999/draws',
-            $this->token(7),
+            $this->token(1, ['admin']),
             [],
             ['Accept-Language' => 'fr-FR,fr;q=0.9']
         );
@@ -500,7 +500,7 @@ final class ApiTest extends HttpTestCase
         $response = $this->send(
             'GET',
             '/tipp-years/999/draws',
-            $this->token(7),
+            $this->token(1, ['admin']),
             [],
             ['Accept-Language' => 'de']
         );
@@ -510,7 +510,9 @@ final class ApiTest extends HttpTestCase
 
     public function testAMissingEntityIs404(): void
     {
-        $response = $this->send('GET', '/tipp-years/999/draws', $this->token(7));
+        // As the administrator: to anybody who is not a member the answer is a
+        // 403 before it is a 404, see DrawAccessTest.
+        $response = $this->send('GET', '/tipp-years/999/draws', $this->token(1, ['admin']));
 
         self::assertSame(404, $response->statusCode());
     }

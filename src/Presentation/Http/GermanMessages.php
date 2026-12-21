@@ -150,6 +150,8 @@ final class GermanMessages
 
         // --- Who is asking ---------------------------------------------------
         'You may only access your own data' => 'Zugriff besteht nur auf die eigenen Daten',
+        'Only members of this tipp year may see its draws'
+            => 'Die Ziehungen eines Tippjahres sehen nur dessen Teilnehmer',
         'Admin access required' => 'Dafür sind Administratorrechte nötig',
         'Insufficient permissions' => 'Dafür fehlt die Berechtigung',
         'No participant is associated with this token'
