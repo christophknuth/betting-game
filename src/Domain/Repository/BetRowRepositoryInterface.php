@@ -27,7 +27,8 @@ interface BetRowRepositoryInterface
 
     /**
      * B-12: every row that goes on a ticket starting on the given day - the rows
-     * of the active period, restricted to participants with an active membership.
+     * of the active period, restricted to active participants with an active
+     * membership.
      *
      * @return list<BetRow>
      */

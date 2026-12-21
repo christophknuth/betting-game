@@ -6,6 +6,7 @@ namespace BettingGame\Tests\Integration;
 
 use BettingGame\Domain\Model\Fee;
 use BettingGame\Domain\Model\Ticket;
+use BettingGame\Domain\ValueObject\DateRange;
 use BettingGame\Domain\ValueObject\DrawSchedule;
 use BettingGame\Domain\ValueObject\LottoNumbers;
 use BettingGame\Domain\ValueObject\Superzahl;
@@ -64,6 +65,7 @@ final class TicketAndFeeRepositoryTest extends IntegrationTestCase
             1,
             new DateTimeImmutable($start),
             new DrawSchedule($weeks, DrawSchedule::BOTH),
+            DateRange::fromStrings('2026-01-01', '2026-12-31'),
             1.20,
             [
                 ['betRowId' => 1, 'participantId' => 7, 'numbers' => new LottoNumbers([3, 12, 19, 27, 33, 45])],
@@ -136,6 +138,7 @@ final class TicketAndFeeRepositoryTest extends IntegrationTestCase
             1,
             new DateTimeImmutable('2026-02-01'),
             new DrawSchedule(4, DrawSchedule::BOTH),
+            DateRange::fromStrings('2026-01-01', '2026-12-31'),
             1.20,
             [['betRowId' => 1, 'participantId' => 7, 'numbers' => new LottoNumbers([3, 12, 19, 27, 33, 45])]]
         );

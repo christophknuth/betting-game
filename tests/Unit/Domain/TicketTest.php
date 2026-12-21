@@ -7,6 +7,7 @@ namespace BettingGame\Tests\Unit\Domain;
 use BettingGame\Domain\Event\TicketSubmitted;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use BettingGame\Domain\Model\Ticket;
+use BettingGame\Domain\ValueObject\DateRange;
 use BettingGame\Domain\ValueObject\DrawSchedule;
 use BettingGame\Domain\ValueObject\LottoNumbers;
 use BettingGame\Domain\ValueObject\Superzahl;
@@ -38,13 +39,15 @@ final class TicketTest extends TestCase
         int $rowCount = 3,
         ?DrawSchedule $schedule = null,
         float $costPerRow = 1.20,
-        float $processingFee = 0.0
+        float $processingFee = 0.0,
+        ?DateRange $tippYear = null
     ): Ticket {
         return Ticket::submit(
             1,
             5,
             new DateTimeImmutable('2026-03-01'),
             $schedule ?? new DrawSchedule(4, DrawSchedule::BOTH),
+            $tippYear ?? DateRange::fromStrings('2026-01-01', '2026-12-31'),
             $costPerRow,
             $this->rows($rowCount),
             new Superzahl(4),
@@ -159,9 +162,35 @@ final class TicketTest extends TestCase
             5,
             new DateTimeImmutable('2026-03-01'),
             new DrawSchedule(4, DrawSchedule::BOTH),
+            DateRange::fromStrings('2026-01-01', '2026-12-31'),
             1.20,
             []
         );
+    }
+
+    public function testATicketMayEndOnTheLastDayOfTheTippYear(): void
+    {
+        // Four weeks from 1 March run through the 28th, both ends included
+        $ticket = $this->submit(tippYear: DateRange::fromStrings('2026-01-01', '2026-03-28'));
+
+        self::assertSame('2026-03-28', $ticket->periodEnd()->format('Y-m-d'));
+    }
+
+    public function testATicketMayNotRunPastTheTippYear(): void
+    {
+        $this->expectException(BusinessRuleViolationException::class);
+        $this->expectExceptionMessage(
+            'The ticket runs 2026-03-01 .. 2026-03-28 and is not inside the tipp year 2026-01-01 .. 2026-03-27'
+        );
+
+        $this->submit(tippYear: DateRange::fromStrings('2026-01-01', '2026-03-27'));
+    }
+
+    public function testATicketMayNotStartBeforeTheTippYear(): void
+    {
+        $this->expectException(BusinessRuleViolationException::class);
+
+        $this->submit(tippYear: DateRange::fromStrings('2026-03-02', '2026-12-31'));
     }
 
     public function testASubmittedTicketIsMarkedSubmitted(): void

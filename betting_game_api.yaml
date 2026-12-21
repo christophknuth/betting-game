@@ -1061,8 +1061,12 @@ paths:
         (`durationWeeks` × one or two) are **derived** - sending them is not possible, so
         a ticket cannot be billed for more draws than it plays.
 
-        Bundles all rows with an active membership, copies them onto the ticket as a
-        snapshot, computes
+        The ticket has to lie inside the tipp year, from its first day to its derived last
+        one - otherwise `409`. A draw after the year's end would be billed here and belong to
+        a year in which no ticket covers it.
+
+        Bundles the rows of all active participants with an active membership, copies them
+        onto the ticket as a snapshot, computes
         `rowCount × drawCount × ticketCostPerRow + processingFee` and creates one fee per
         participant over an equal share of it. A later correction to a bet row no longer
         changes a submitted ticket.

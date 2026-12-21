@@ -86,6 +86,11 @@ final class GermanMessages
         'The tipp year %s overlaps the existing tipp year %s'
             => 'Das Tippjahr %s überschneidet sich mit dem bestehenden Tippjahr %s',
         'A ticket needs at least one bet row' => 'Ein Tippschein braucht mindestens eine Tippreihe',
+        'The ticket runs %s and is not inside the tipp year %s'
+            => 'Der Tippschein läuft %s und liegt damit nicht innerhalb des Tippjahres %s',
+        'No bet row is valid on %s - check that a bet period covers that day and that active members have rows'
+            => 'Am %s gilt keine Tippreihe – gibt es für diesen Tag eine Tippperiode, '
+                . 'und haben die aktiven Teilnehmer darin eine Reihe?',
         'A ticket runs for at least one week' => 'Ein Tippschein läuft mindestens eine Woche',
         'A ticket runs for at most %d weeks' => 'Ein Tippschein läuft höchstens %d Wochen',
         'Draw days must be one of %s, got %s'

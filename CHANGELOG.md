@@ -6,6 +6,28 @@ what was changed when, and why.
 
 ---
 
+## A ticket stays inside its year, and carries only who still plays (2026-12-22)
+
+Two rules the stories had left open, decided by the syndicate.
+
+**A ticket has to lie entirely inside its tipp year.** Only its first day was ever checked,
+and that indirectly, through the bet period covering it. Four weeks handed in on 21 December
+ran into January: billed in full, while a draw of 2 January was refused by the old year and
+found no covering ticket in the new one. `Ticket::submit()` takes the year's range now, the
+way `BetPeriod::create()` always has, and the form says so before the ticket is sent. No draw
+is lost by it — the last week of a year that ends on the 31st starts on the 25th.
+
+**An inactive participant is on no new ticket.** `findRowsForTicket()` asked for an active
+membership, and deactivating somebody (B-25) deliberately leaves that alone — so a person
+marked as no longer playing went on being printed on every ticket and billed for it. It asks
+for the participant's own status as well. Tickets already handed in are snapshots and stay as
+they are, and the yearly distribution still counts members.
+
+Tickets booked before this that run past their year are not touched: the rule applies when a
+ticket is handed in, not when one is read or replayed.
+
+---
+
 ## One commit per command, and draws for members only (2026-12-21)
 
 A review of the backend against the user stories, with every suspicion tried out against a

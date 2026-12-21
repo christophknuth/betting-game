@@ -334,10 +334,10 @@ the full stack.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 26 files, 271 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 26 files, 270 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 26 files, 274 test methods — domain logic, value objects, JWT, HTTP helpers | none |
+| `tests/Integration` | 26 files, 272 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-541 test methods, which PHPUnit reports as **571 tests** — a data provider counts each of its
+546 test methods, which PHPUnit reports as **576 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite

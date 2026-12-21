@@ -20,8 +20,8 @@ use DateTimeImmutable;
  * Submitting a ticket is where rows, cost and fees meet.
  *
  * The rows are whatever is valid on the ticket's first day for participants
- * with an active membership - the repository decides that, because both
- * conditions are joins. They are copied onto the ticket as a snapshot, and each
+ * who are active and have an active membership - the repository decides that,
+ * because all three conditions are joins. They are copied onto the ticket as a snapshot, and each
  * participant on it owes the same share of the total.
  *
  * How many draws are paid for is not part of the command: it follows from the
@@ -65,7 +65,7 @@ final class SubmitTicketHandler
         if ($rows === []) {
             throw new BusinessRuleViolationException(
                 'No bet row is valid on ' . $periodStart->format('Y-m-d')
-                . ' - check that a bet period covers that day and that members have rows'
+                . ' - check that a bet period covers that day and that active members have rows'
             );
         }
 
@@ -74,6 +74,7 @@ final class SubmitTicketHandler
             $command->tippYearId,
             $periodStart,
             $schedule,
+            $tippYear->range(),
             $tippYear->ticketCostPerRow(),
             array_map(
                 static fn ($row): array => [

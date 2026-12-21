@@ -359,12 +359,12 @@ class belongs to. No comments that restate the signature.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 26 files, 271 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
-| `tests/Integration` | 26 files, 270 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 26 files, 274 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
+| `tests/Integration` | 26 files, 272 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-541 test methods in total — **PHPUnit reports 571 tests**, because a data provider counts
+546 test methods in total — **PHPUnit reports 576 tests**, because a data provider counts
 each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 571 from the run
+`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 576 from the run
 itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
 are not counted as files here.
 

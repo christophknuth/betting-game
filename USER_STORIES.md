@@ -156,7 +156,8 @@ in this order.
 - B-18: **at most one tipp year is `running` at a time.** `409`, naming the year that blocks it. Enforced through the unique key `tipp_year.running_marker`, not through the check in the handler — that one only serves the error message and does not hold against concurrency
 - B-18: `400` on an unknown status, `409` on setting the status that is already set (an event that describes no change does not belong in the history), `404` on an unknown tipp year
 - B-14: periods have to lie within the tipp year and must not overlap each other. A single period spanning the whole year is allowed and yields "one row per year"
-- B-12: bundles the rows of all participants with an active **Membership** whose **BetPeriod** contains the ticket's `period_start`; `total_cost = row_count × draw_count × ticket_cost_per_row + processing_fee`; creates one **Fee** per participant over an equal share of it
+- B-12: the ticket lies **entirely inside its tipp year**, `409` otherwise. A Laufzeit running into the next year was billed in full, while its January draws belonged to a year in which no ticket covered them — their winnings could be booked in neither
+- B-12: bundles the rows of all **active** participants with an active **Membership** whose **BetPeriod** contains the ticket's `period_start`; `total_cost = row_count × draw_count × ticket_cost_per_row + processing_fee`; creates one **Fee** per participant over an equal share of it
 - B-12: what is handed in is a day, a **Laufzeit** in weeks (1–52) and the draw days (`wednesday`, `saturday`, `both`). `period_end` and `draw_count` are **derived** — `period_start + duration_weeks × 7 − 1` days, and `duration_weeks` times one or two draws. 6 aus 49 is drawn on Wednesday and Saturday including holidays, so a week of the Spielauftrag holds exactly one draw per chosen day; a caller cannot send a draw count the ticket does not play
 - B-12: the **Bearbeitungsentgelt** is charged once per Spielauftrag, not per row and not per draw. Its rate comes from the tipp year's price list, picked by the length of this ticket — at most seven days inclusive is single-week, anything longer multi-week — and is recorded on the ticket, so a later change to the rates does not rewrite what a submitted ticket cost
 - B-12: because the fee is charged once, the total is generally **not** a multiple of the row count. The shares are split in whole cents with the remainder on the first, so they add back up to the ticket exactly — rounding each share separately would under-bill the syndicate by a cent per ticket
@@ -174,6 +175,7 @@ in this order.
 - B-25: the name is the only thing corrected. It is not copied into any read model — fees, rows, memberships and payout shares join the participant — so one write fixes it everywhere, and the event keeps the previous name for the history
 - B-25: `409` on renaming to the name they already have, and on setting the status they already have. An event that describes no change does not belong in the history
 - B-25: **there is no delete.** A participant is referenced by memberships, bet rows, fees and payout shares of played years; removing the row would take those with it or leave them pointing nowhere. `is_active = false` says "plays no more" and changes only what happens next
+- B-25: an inactive participant is on **no new ticket** and is not billed for one, although their membership stays. Tickets already handed in keep their row and their fee, and somebody reactivated is on the next one again. Their share of the yearly distribution is untouched by this — B-13 counts members
 - B-25: an inactive participant is refused by **B-11** (`409`) and left out of `GET /admin/participants?active=true`, which is what the pickers ask for. The roster itself shows everybody — otherwise nobody could be brought back
 - B-25: `isActive` is required on the status route. A body without it would deactivate somebody by default, which is not a request anybody made
 
@@ -376,7 +378,7 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 541 test methods (271 unit, 270 integration), which PHPUnit reports as 571 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 546 test methods (274 unit, 272 integration), which PHPUnit reports as 576 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
 | [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 25 paths, 28 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
@@ -531,8 +533,8 @@ one.
 
 ## Tests
 
-541 test methods (271 unit across 26 files, 270 integration across 26 files), which PHPUnit
-reports as 571 tests because a data provider counts each of its data sets. The integration
+546 test methods (274 unit across 26 files, 272 integration across 26 files), which PHPUnit
+reports as 576 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 

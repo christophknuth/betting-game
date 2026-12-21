@@ -6,6 +6,7 @@ namespace BettingGame\Tests\Integration\Application;
 
 use BettingGame\Application\Command\AddMemberCommand;
 use BettingGame\Application\Command\AssignBetRowCommand;
+use BettingGame\Application\Command\ChangeParticipantStatusCommand;
 use BettingGame\Application\Command\CreateBetPeriodCommand;
 use BettingGame\Application\Command\CreateTippYearCommand;
 use BettingGame\Application\Command\DistributePayoutCommand;
@@ -18,6 +19,7 @@ use BettingGame\Domain\Exception\DuplicateEntryException;
 use BettingGame\Domain\Exception\EntityNotFoundException;
 use BettingGame\Domain\Exception\InvalidArgumentException;
 use BettingGame\Domain\Model\Fee;
+use BettingGame\Domain\Model\Ticket;
 use BettingGame\Domain\ValueObject\DrawSchedule;
 
 /**
@@ -411,6 +413,82 @@ final class CommandRulesTest extends ApplicationTestCase
     {
         $this->expectException(EntityNotFoundException::class);
         $this->changeTippYearStatus(9999, 'running');
+    }
+
+    /**
+     * The end of a year is where this bites: four weeks handed in shortly
+     * before Christmas used to be billed in full, while the draws of January
+     * belonged to a year in which no ticket covered them.
+     */
+    public function testATicketMayNotRunPastTheEndOfItsTippYear(): void
+    {
+        $this->givenMembersWithRows([7]);
+
+        // The last week that still fits, 25 to 31 December
+        $this->submitTicket()->handle(
+            new SubmitTicketCommand($this->tippYearId, '2026-12-25', 1, DrawSchedule::BOTH)
+        );
+
+        try {
+            $this->submitTicket()->handle(
+                new SubmitTicketCommand($this->tippYearId, '2026-12-21', 4, DrawSchedule::BOTH)
+            );
+            self::fail('A ticket into the next year was accepted');
+        } catch (BusinessRuleViolationException $e) {
+            self::assertStringContainsString('2026-12-21 .. 2027-01-17', $e->getMessage());
+        }
+
+        self::assertCount(1, $this->tickets->findByTippYear($this->tippYearId));
+        self::assertCount(1, $this->fees->findByParticipant(7), 'nobody is billed for the refused one');
+    }
+
+    /**
+     * B-25 leaves the membership alone, so the participant's own status has to
+     * be asked for as well - on the ticket and therefore on the bill.
+     */
+    public function testAnInactiveParticipantIsNeitherOnTheNextTicketNorBilledForIt(): void
+    {
+        $this->givenMembersWithRows([7, 8]);
+
+        $ticketOn = function (string $day): Ticket {
+            $result = $this->submitTicket()->handle(
+                new SubmitTicketCommand($this->tippYearId, $day, 4, DrawSchedule::BOTH)
+            );
+            self::assertNotNull($result->resourceId);
+            $ticket = $this->tickets->find($result->resourceId);
+            self::assertNotNull($ticket);
+
+            return $ticket;
+        };
+
+        $before = $ticketOn('2026-01-01');
+        $this->changeParticipantStatus()->handle(new ChangeParticipantStatusCommand(8, false));
+        $during = $ticketOn('2026-02-01');
+
+        self::assertSame([7], $during->participantIds());
+        self::assertCount(1, $this->fees->findByTicket($during->id()));
+        self::assertSame(
+            [7, 8],
+            $this->tickets->find($before->id())?->participantIds(),
+            'a ticket already handed in stays as it is'
+        );
+
+        $this->changeParticipantStatus()->handle(new ChangeParticipantStatusCommand(8, true));
+
+        self::assertSame([7, 8], $ticketOn('2026-03-01')->participantIds(), 'back in the game');
+    }
+
+    /** @param list<int> $participantIds */
+    private function givenMembersWithRows(array $participantIds): void
+    {
+        foreach ($participantIds as $id) {
+            $this->addMember()->handle(new AddMemberCommand($this->tippYearId, $id));
+            $this->assignBetRow()->handle(
+                new AssignBetRowCommand($id, $this->betPeriodId, [3, 12, 19, 27, 33, 45])
+            );
+        }
+
+        $this->startTippYear($this->tippYearId);
     }
 
     private function givenAnOpenFee(): int
