@@ -12,6 +12,7 @@ use BettingGame\Domain\Model\Draw;
 use BettingGame\Domain\ValueObject\LottoNumbers;
 use BettingGame\Domain\ValueObject\Superzahl;
 use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class DrawTest extends TestCase
@@ -185,6 +186,69 @@ final class DrawTest extends TestCase
             new LottoNumbers([3, 12, 19, 27, 33, 45]),
             new Superzahl(4)
         );
+    }
+
+    /** 6 aus 49 is drawn on Wednesday and Saturday; any other day is a typo. */
+    #[DataProvider('daysWithoutADraw')]
+    public function testADrawOnAnotherWeekdayIsRefused(string $date): void
+    {
+        $this->expectException(BusinessRuleViolationException::class);
+        $this->expectExceptionMessage("There is no draw on $date, 6 aus 49 is drawn on Wednesday and Saturday");
+
+        Draw::record(
+            1,
+            5,
+            new DateTimeImmutable($date),
+            new LottoNumbers([3, 12, 19, 27, 33, 45]),
+            new Superzahl(4)
+        );
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function daysWithoutADraw(): iterable
+    {
+        yield 'Monday' => ['2026-03-09'];
+        yield 'Tuesday' => ['2026-03-10'];
+        yield 'Thursday' => ['2026-03-12'];
+        yield 'Friday' => ['2026-03-13'];
+        yield 'Sunday' => ['2026-03-15'];
+    }
+
+    public function testACorrectionOntoAnotherWeekdayIsRefused(): void
+    {
+        $draw = $this->draw();
+
+        $this->expectException(BusinessRuleViolationException::class);
+        $this->expectExceptionMessage('There is no draw on 2026-03-09');
+
+        $draw->correct(
+            new DateTimeImmutable('2026-03-09'),
+            new LottoNumbers([3, 12, 19, 27, 33, 45]),
+            new Superzahl(4)
+        );
+    }
+
+    /** One entered before the rule existed has to be correctable, not stuck. */
+    public function testADrawOnAWrongWeekdayCanBeCorrectedOntoARealOne(): void
+    {
+        $draw = Draw::fromProjection(
+            1,
+            5,
+            new DateTimeImmutable('2026-03-09'),
+            new LottoNumbers([3, 12, 19, 27, 33, 45]),
+            new Superzahl(4),
+            Draw::DRAWN,
+            null,
+            1
+        );
+
+        $draw->correct(
+            new DateTimeImmutable('2026-03-11'),
+            new LottoNumbers([3, 12, 19, 27, 33, 45]),
+            new Superzahl(4)
+        );
+
+        self::assertSame('2026-03-11', $draw->drawDate()->format('Y-m-d'));
     }
 
     public function testAScheduledDrawGetsItsNumbersThroughACorrection(): void

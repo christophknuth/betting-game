@@ -359,12 +359,12 @@ class belongs to. No comments that restate the signature.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 26 files, 274 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
-| `tests/Integration` | 26 files, 272 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 26 files, 277 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
+| `tests/Integration` | 27 files, 278 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-546 test methods in total — **PHPUnit reports 576 tests**, because a data provider counts
+555 test methods in total — **PHPUnit reports 589 tests**, because a data provider counts
 each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 576 from the run
+`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 589 from the run
 itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
 are not counted as files here.
 
@@ -449,6 +449,10 @@ tables, a route without the `command` flag, a controller method with
 - **`ticket_row_match` appears in no event.** The projector recomputes the rows through the
   domain service `WinningsDistribution` — the same one the handler uses. That is exactly why
   it was extracted; do not duplicate the logic.
+- **Which ticket plays in a draw is one rule with three readers** — the write path, the
+  query behind B-05 and the `DrawProjector`. It lives in `TicketRepository`: `playsOn()`
+  says which tickets take part (period *and* draw day), `COVERING_TICKET_ORDER` which of
+  several wins. Never write the condition out again.
 - **A rebuild reaches downwards.** Read models hang together through `ON DELETE CASCADE`
   (emptying `participant` empties `membership`, `bet_row`, `fee`). A rebuild rebuilds the
   dependent projections along with it.

@@ -108,6 +108,8 @@ final class GermanMessages
         'A winning amount cannot be negative' => 'Ein Gewinnbetrag darf nicht negativ sein',
         'The draw date %s is outside the tipp year %s'
             => 'Das Ziehungsdatum %s liegt außerhalb des Tippjahres %s',
+        'There is no draw on %s, 6 aus 49 is drawn on Wednesday and Saturday'
+            => 'Am %s ist keine Ziehung – 6 aus 49 wird mittwochs und samstags gezogen',
         'No ticket covers the draw of %s' => 'Kein Tippschein umfasst die Ziehung vom %s',
         'Record either the ticket total or the amounts per winning class'
             => 'Entweder den Gesamtgewinn des Scheins oder die Beträge je Gewinnklasse angeben',

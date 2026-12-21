@@ -719,7 +719,8 @@ paths:
       summary: Record draw (B-08, B-22)
       description: |
         Records a lottery draw with its six winning numbers and the bonus number (CQRS
-        command). A duplicate draw date is rejected with `409`.
+        command). A duplicate draw date is rejected with `409`, and so is a day without a
+        draw - 6 aus 49 is drawn on Wednesday and Saturday.
 
         B-22: recording also evaluates every row of the ticket covering the draw date
         against the numbers and stores the hits and winning classes per row. The amounts
@@ -1586,12 +1587,14 @@ components:
           nullable: true
           description: |
             The ticket that took part in this draw - the one whose period contains the draw
-            date. Present from the moment the ticket exists, which is generally before
-            anyone knows what it won; `null` only when no ticket covers the date at all.
+            date and which was handed in for that draw day. Present from the moment the
+            ticket exists, which is generally before anyone knows what it won; `null` only
+            when no ticket plays on that date at all.
 
-            Periods may overlap, so where several tickets cover the date this is the one
-            handed in last. It is the same one the evaluation used, which is why the
-            Losnummer is part of the answer: it identifies the slip this all refers to.
+            Periods may overlap, so where several tickets play on the date this is the one
+            handed in last. Once winnings are recorded it is the ticket they were booked to.
+            Either way it is the one the evaluation used, which is why the Losnummer is part
+            of the answer: it identifies the slip this all refers to.
           properties:
             ticketId:
               type: integer

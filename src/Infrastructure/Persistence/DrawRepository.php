@@ -136,13 +136,16 @@ final class DrawRepository extends EventSourcedRepository implements DrawReposit
      * B-05: what the whole ticket won per draw - not the caller's own share.
      * A share only comes into existence with the annual distribution.
      *
-     * The ticket is joined by its period, not through the result row: since
-     * B-24 a draw shows the rows that took part in it, and those exist long
-     * before anyone knows what they won. `total_amount` stays null until then,
-     * which is not the same as zero.
+     * Until winnings are recorded the ticket is worked out from its period and
+     * draw days: since B-24 a draw shows the rows that took part in it, and
+     * those exist long before anyone knows what they won. `total_amount` stays
+     * null until then, which is not the same as zero.
      *
-     * Which ticket that is where periods overlap is one rule, and it lives in
-     * TicketRepository::COVERING_TICKET_ORDER - the write path picks the same
+     * Once they are, the ticket is the one they were booked to. Working it out
+     * afresh would put a slip entered afterwards under what another one won.
+     *
+     * Which ticket plays is one rule, and it lives in TicketRepository
+     * (`playsOn()`, `COVERING_TICKET_ORDER`) - the write path picks the same
      * one, otherwise this would list the rows of a ticket nobody evaluated.
      *
      * B-26 brings the Losnummer and the ticket's Superzahl along. Both belong
@@ -160,13 +163,13 @@ final class DrawRepository extends EventSourcedRepository implements DrawReposit
                 t.ticket_id, t.row_count, t.lottery_reference, t.superzahl AS ticket_superzahl,
                 r.total_amount, r.winning_classes, r.recorded_at
             FROM draw d
-            LEFT JOIN ticket t ON t.ticket_id = (
+            LEFT JOIN ticket_draw_result r ON r.draw_id = d.draw_id
+            LEFT JOIN ticket t ON t.ticket_id = COALESCE(r.ticket_id, (
                 SELECT ticket_id FROM ticket
                 WHERE tipp_year_id = d.tipp_year_id
-                  AND d.draw_date BETWEEN period_start AND period_end
+                  AND ' . TicketRepository::playsOn('d.draw_date') . '
                 ' . TicketRepository::COVERING_TICKET_ORDER . '
-            )
-            LEFT JOIN ticket_draw_result r ON r.draw_id = d.draw_id
+            ))
             WHERE d.tipp_year_id = ?
             ORDER BY d.draw_date DESC
             ',

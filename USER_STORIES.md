@@ -92,7 +92,7 @@ The period length is therefore a **configuration, not an assumption in code**. T
 - B-05: shows the winnings of the **whole** ticket, not one's own share. The share only comes into being with the distribution
 - B-24: **every** row of the covering ticket, not only the winning ones — a row that hit nothing is a result too, and a list of only the winners would look like a ticket that never carried the others
 - B-24: the numbers are the `TicketRow` snapshot, so a bet row corrected afterwards does not rewrite what took part in the draw
-- B-24: `draw.ticket` is the ticket whose period contains the draw date and appears as soon as that ticket exists — before B-24 it appeared only with the winnings. `totalAmount` is therefore `null` until they are recorded, which is not the same as `0.00`
+- B-24: `draw.ticket` is the ticket whose period contains the draw date **and which was handed in for that draw day** — a Wednesday slip takes no part in a Saturday draw. Once winnings are recorded it is the ticket they were booked to. It appears as soon as that ticket exists — before B-24 it appeared only with the winnings. `totalAmount` is therefore `null` until they are recorded, which is not the same as `0.00`
 - B-05: `403` for anyone without a membership in that tipp year, the administrator excepted — an account alone does not make somebody part of the syndicate, and since B-24 the answer carries names. A year that does not exist answers an outsider the same way
 - B-24: every participant **of that tipp year** sees every row of the ticket, with the name of whoever plays it. That is a **deliberate widening** of what a participant sees: B-16 guards the per-participant endpoints, where the path carries a `participantId`, and this one carries none. The rows of one ticket are the syndicate's shared business — it is handed in as one slip and everyone pays a share of it — but if that is not wanted, this is the place to say so
 - B-26: the ticket's Superzahl is **not** the drawn one and is shown as its own fact. It is the last digit of the Losnummer, it applies to every row of the slip, and it is what decides the classes "+ Superzahl". Where it is missing, no row can reach one of them — which the view says rather than leaving the reader to work out
@@ -115,6 +115,7 @@ The period length is therefore a **configuration, not an assumption in code**. T
 
 - B-06: `409` when a row already exists for this period — enforced through the UK, not through a check in code. A correction within the running period needs an explicit replacement reason
 - B-06: exactly six distinct numbers from 1–49, stored ascending
+- B-08: `409` on a day that is neither a Wednesday nor a Saturday, for a correction (B-28) as well — 6 aus 49 is drawn on no other, so the date is a typo
 - B-08: `409` on a duplicate draw date; numbers and bonus number (0–9) are checked against the same rules
 - B-09: computes the hits per row (**TicketRowMatch**) from `Draw.numbers` and the `TicketRow` snapshots, and sums the ticket's winnings
 - B-09: an `evaluated` draw may be recorded again — a statement read wrongly is corrected here, and it is where B-28 sends a draw whose figures were wrong rather than its numbers. **One draw, one result:** every recording replaces the one before it, including which ticket it is booked to, and the rows are evaluated against the ticket that plays now. Keyed on (ticket, draw) instead, a correction that landed on another overlapping Spielauftrag inserted a second result — the draw appeared twice and the year's total counted both amounts
@@ -378,7 +379,7 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 546 test methods (274 unit, 272 integration), which PHPUnit reports as 576 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 555 test methods (277 unit, 278 integration), which PHPUnit reports as 589 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
 | [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 25 paths, 28 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
@@ -533,8 +534,8 @@ one.
 
 ## Tests
 
-546 test methods (274 unit across 26 files, 272 integration across 26 files), which PHPUnit
-reports as 576 tests because a data provider counts each of its data sets. The integration
+555 test methods (277 unit across 26 files, 278 integration across 27 files), which PHPUnit
+reports as 589 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 
