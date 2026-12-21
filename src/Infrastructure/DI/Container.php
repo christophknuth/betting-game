@@ -32,6 +32,7 @@ use BettingGame\Infrastructure\Persistence\BetPeriodRepository;
 use BettingGame\Infrastructure\Persistence\BetRowRepository;
 use BettingGame\Infrastructure\Persistence\CommandLogRepository;
 use BettingGame\Infrastructure\Persistence\Db;
+use BettingGame\Infrastructure\Persistence\PdoTransaction;
 use BettingGame\Infrastructure\Persistence\ProjectionStateRepository;
 use BettingGame\Infrastructure\Projection;
 use BettingGame\Infrastructure\Persistence\DrawRepository;
@@ -199,6 +200,11 @@ final class Container
 
             // Typed PDO wrapper used by every repository
             Db::class => \DI\autowire(),
+
+            // One commit per command, for the handlers that write more than one
+            // thing. Autowired onto the same Db the repositories hold - on a
+            // connection of its own it would enclose nothing.
+            Command\Transaction::class => \DI\autowire(PdoTransaction::class),
 
             // Event Store
             EventStoreInterface::class => \DI\autowire(PdoEventStore::class),

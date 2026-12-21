@@ -31,7 +31,8 @@ final class CorrectDrawHandler
     public function __construct(
         private DrawRepositoryInterface $draws,
         private TippYearRepositoryInterface $tippYears,
-        private EvaluateDrawRows $evaluateRows
+        private EvaluateDrawRows $evaluateRows,
+        private Transaction $transaction
     ) {
     }
 
@@ -61,9 +62,16 @@ final class CorrectDrawHandler
 
         $draw->correct($drawDate, new LottoNumbers($command->numbers), new Superzahl($command->superzahl));
 
-        // uk_draw_date rejects a move onto a day that already has a draw
-        $this->draws->save($draw);
+        // Together, because the numbers and the hits that follow from them may
+        // never disagree: corrected numbers above the old winning classes is
+        // exactly what evaluating again is there to prevent.
+        $evaluation = $this->transaction->run(function () use ($draw): string {
+            // uk_draw_date rejects a move onto a day that already has a draw
+            $this->draws->save($draw);
 
-        return CommandResult::accepted($draw->id(), 'Draw corrected, ' . $this->evaluateRows->of($draw));
+            return $this->evaluateRows->of($draw);
+        });
+
+        return CommandResult::accepted($draw->id(), 'Draw corrected, ' . $evaluation);
     }
 }

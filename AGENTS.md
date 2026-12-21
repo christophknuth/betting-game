@@ -120,7 +120,7 @@ controllers.
 | `'public' => true` | No authentication. **Only** `/health` |
 | `'role' => 'admin'` | The kernel enforces the admin role before the controller |
 | `'command' => true` | Runs under the command log and the idempotency key |
-| (nothing) | Authenticated; the ownership check is the controller's job, through `Authorization::requireSelf()` |
+| (nothing) | Authenticated; the ownership check is the controller's job, through `Authorization::requireSelf()` — or, where the path names no participant, a check of its own (`TippYearController`: members of that year only) |
 
 A route is **authenticated by default**. A forgotten flag does not accidentally make it
 public. Constrain path parameters with `{id:\d+}` so that a mistyped URL gives a 404 instead
@@ -131,6 +131,8 @@ of a 400 from the depths of the handler.
 - **Write path:** the handler loads the aggregate → domain logic → the aggregate records
   events (the `RecordsEvents` trait) → the repository writes events **and** projection in
   **one** transaction (`EventSourcedRepository::transactionally()`) under optimistic locking.
+  A handler that writes more than one thing wraps them in `Transaction::run()`; the
+  repositories join it, and there is one commit per command.
 - **Read path:** the query handler reads the projection tables directly. No events, no joins
   across the event store.
 - **Two paths to the same tables:** repositories write projections *synchronously*
@@ -169,7 +171,7 @@ A rejected unique key is a business rule saying no — not a database error.
 ## 4. Directory structure
 
 ```
-src/                              186 files, one class per file
+src/                              188 files, one class per file
 ├── Domain/                       THE CORE — no outward dependencies
 │   ├── Model/                    aggregates: TippYear, BetPeriod, BetRow, Ticket,
 │   │                             Draw, Fee, Participant + the RecordsEvents trait
@@ -180,7 +182,7 @@ src/                              186 files, one class per file
 │   ├── Service/                  WinningsDistribution (used by the handler AND the projector)
 │   └── Exception/                the exception hierarchy under DomainException
 ├── Application/
-│   ├── Command/                  14 commands + handlers, CommandResult
+│   ├── Command/                  14 commands + handlers, CommandResult, Transaction
 │   ├── Query/                    12 queries + handlers, QueryResult
 │   └── Projection/               ProjectionManager, Projector, ProjectionStatus
 ├── Infrastructure/
@@ -358,11 +360,11 @@ class belongs to. No comments that restate the signature.
 | Suite | Scope | Prerequisite |
 |---|---|---|
 | `tests/Unit` | 26 files, 271 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
-| `tests/Integration` | 24 files, 258 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Integration` | 26 files, 270 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-529 test methods in total — **PHPUnit reports 559 tests**, because a data provider counts
+541 test methods in total — **PHPUnit reports 571 tests**, because a data provider counts
 each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 559 from the run
+`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 571 from the run
 itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
 are not counted as files here.
 
@@ -388,7 +390,8 @@ are not counted as files here.
    domain exceptions, never HTTP.
 3. **Persistence:** the repository (extending `EventSourcedRepository`) writes events and
    projection inside `transactionally()`. Add an interface in `src/Domain/Repository/` where
-   needed.
+   needed. **More than one write in the handler** — two aggregates, or an aggregate and the
+   row matches — belongs inside `Transaction::run()`, otherwise each of them commits alone.
 4. **Bring the projector along** in `src/Infrastructure/Projection/`, so that a rebuild
    produces the same rows. Register a new projector in the list in `Container.php`
    (`ProjectionManager`).
@@ -422,6 +425,10 @@ tables, a route without the `command` flag, a controller method with
   from `{participantId}` in the path — otherwise the rule checks itself (B-16).
   Deliberately strict enough that an admin does not get through here either: the admin has
   their own endpoints, otherwise the participant routes would be a second, quieter admin API.
+- **"Signed in" is not "belongs to the syndicate".** The realm lets anybody create an
+  account, so a route without a `participantId` in its path still has to say who may read it.
+  `GET /tipp-years/{id}/draws` did not, and handed every member's name and numbers to any
+  account. It asks for a membership in that year now; an admin passes.
 - **Do not introduce a JWT shared secret.** Tokens are RS256 from Keycloak, verified against
   the JWKS endpoint. An application that additionally accepts HS256 can be attacked with the
   very key it publishes itself.

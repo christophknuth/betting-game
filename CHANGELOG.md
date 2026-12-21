@@ -6,6 +6,38 @@ what was changed when, and why.
 
 ---
 
+## One commit per command, and draws for members only (2026-12-21)
+
+A review of the backend against the user stories, with every suspicion tried out against a
+real database, found two faults that 559 green tests had not.
+
+**Any account could read the syndicate's draws.** `GET /tipp-years/{id}/draws` checked that
+somebody was signed in and nothing else, with a comment saying there was nothing personal in
+the answer. That was true when it was written. B-24 then put every row into it with the name
+of whoever plays it, and E1-01 opened the realm to self-registration — so anybody who created
+an account could read all of it. It asks for a membership in that year now, and answers `403`
+before it looks the year up. An ended membership still counts, a pending registration does
+not, and the administrator passes because their own draws view reads the same endpoint.
+
+**A ticket could be handed in with half its fees.** Every repository committed its own
+aggregate, so submitting a ticket was one transaction for the ticket and one more per fee. A
+failure in between left a ticket of 19.20 with 9.60 billed; handing it in again was refused
+with `409`, its period being taken, and nothing could add the missing fee. Recording a draw,
+correcting one and booking its winnings were built the same way, with the evaluation of the
+rows as the part that could go missing.
+
+`Transaction::run()` now encloses everything such a command writes. It is an interface of the
+application layer, implemented by `PdoTransaction`, and the repositories needed no change:
+they only ever commit a transaction they opened themselves. It sits in the handlers rather
+than in the `Kernel`, because which writes belong together is a property of the use case and
+has to hold for a caller that does not arrive over HTTP — B-20 will be one.
+
+`AtomicCommandTest` breaks each of the four commands at its last write and compares every
+table with the state before; `DrawAccessTest` asks as everybody who should and should not get
+an answer. Both were run against the code with the fix taken out, and fail there.
+
+---
+
 ## Four things a full verification run found (2026-08-27)
 
 Every suite was run to establish the current figures: PHPUnit against a real MariaDB with

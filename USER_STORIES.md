@@ -93,7 +93,8 @@ The period length is therefore a **configuration, not an assumption in code**. T
 - B-24: **every** row of the covering ticket, not only the winning ones — a row that hit nothing is a result too, and a list of only the winners would look like a ticket that never carried the others
 - B-24: the numbers are the `TicketRow` snapshot, so a bet row corrected afterwards does not rewrite what took part in the draw
 - B-24: `draw.ticket` is the ticket whose period contains the draw date and appears as soon as that ticket exists — before B-24 it appeared only with the winnings. `totalAmount` is therefore `null` until they are recorded, which is not the same as `0.00`
-- B-24: every participant sees every row of the ticket, with the name of whoever plays it. That is a **deliberate widening** of what a participant sees: B-16 guards the per-participant endpoints, where the path carries a `participantId`, and this one carries none. The rows of one ticket are the syndicate's shared business — it is handed in as one slip and everyone pays a share of it — but if that is not wanted, this is the place to say so
+- B-05: `403` for anyone without a membership in that tipp year, the administrator excepted — an account alone does not make somebody part of the syndicate, and since B-24 the answer carries names. A year that does not exist answers an outsider the same way
+- B-24: every participant **of that tipp year** sees every row of the ticket, with the name of whoever plays it. That is a **deliberate widening** of what a participant sees: B-16 guards the per-participant endpoints, where the path carries a `participantId`, and this one carries none. The rows of one ticket are the syndicate's shared business — it is handed in as one slip and everyone pays a share of it — but if that is not wanted, this is the place to say so
 - B-26: the ticket's Superzahl is **not** the drawn one and is shown as its own fact. It is the last digit of the Losnummer, it applies to every row of the slip, and it is what decides the classes "+ Superzahl". Where it is missing, no row can reach one of them — which the view says rather than leaving the reader to work out
 - B-26: the Losnummer is what makes the choice of ticket checkable. Ticket periods may overlap (only two *starts* on the same day are refused), so the API picks the one handed in last; naming it by the number on the slip is what lets a reader see which one that was
 
@@ -159,6 +160,7 @@ in this order.
 - B-12: what is handed in is a day, a **Laufzeit** in weeks (1–52) and the draw days (`wednesday`, `saturday`, `both`). `period_end` and `draw_count` are **derived** — `period_start + duration_weeks × 7 − 1` days, and `duration_weeks` times one or two draws. 6 aus 49 is drawn on Wednesday and Saturday including holidays, so a week of the Spielauftrag holds exactly one draw per chosen day; a caller cannot send a draw count the ticket does not play
 - B-12: the **Bearbeitungsentgelt** is charged once per Spielauftrag, not per row and not per draw. Its rate comes from the tipp year's price list, picked by the length of this ticket — at most seven days inclusive is single-week, anything longer multi-week — and is recorded on the ticket, so a later change to the rates does not rewrite what a submitted ticket cost
 - B-12: because the fee is charged once, the total is generally **not** a multiple of the row count. The shares are split in whole cents with the remainder on the first, so they add back up to the ticket exactly — rounding each share separately would under-bill the syndicate by a cent per ticket
+- B-12: the ticket and all of its fees are written in one transaction. Either everybody on it is billed or it has not been handed in — a ticket with half its fees could not be completed, and not be repeated either, because its period was taken
 - B-12: the rows are copied into **TicketRow** as a snapshot — a later correction to the **BetRow** does not change submitted tickets
 - B-13: `total_winnings` = the sum of all **TicketDrawResult** of the year; `share_per_participant = total_winnings / participant_count`; the rounding difference goes onto the first share
 - B-13: `409` when the tipp year is not `closed`, or a distribution already exists
@@ -374,7 +376,7 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 529 test methods (271 unit, 258 integration), which PHPUnit reports as 559 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 541 test methods (271 unit, 270 integration), which PHPUnit reports as 571 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
 | [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 25 paths, 28 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
@@ -524,11 +526,13 @@ B-06's acceptance criterion.
 
 Appending and writing the projection run in **one** transaction. Otherwise a row rejected by
 the unique key would leave a `bet_row.assigned` event in the store that describes no row.
+Where a command writes more than one thing, `Transaction::run()` puts all of it into the same
+one.
 
 ## Tests
 
-529 test methods (271 unit across 26 files, 258 integration across 24 files), which PHPUnit
-reports as 559 tests because a data provider counts each of its data sets. The integration
+541 test methods (271 unit across 26 files, 270 integration across 26 files), which PHPUnit
+reports as 571 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 

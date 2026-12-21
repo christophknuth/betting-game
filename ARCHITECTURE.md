@@ -57,7 +57,7 @@ a web server. New cross-cutting logic belongs exactly there.
 | `'public' => true` | No authentication. **Only** `/health` |
 | `'role' => 'admin'` | The kernel enforces the admin role before the controller |
 | `'command' => true` | Runs under the command log and the idempotency key |
-| (nothing) | Authenticated; the ownership check is the controller's job |
+| (nothing) | Authenticated; the ownership or membership check is the controller's job |
 
 A route is **authenticated by default**. The other way round, a forgotten flag would
 silently make it public. Path parameters are constrained with `{id:\d+}` so that a mistyped
@@ -74,6 +74,11 @@ admin API.
 The check runs **before** the query. Otherwise a `404` would already reveal that nothing
 exists for someone else's participant.
 
+`GET /tipp-years/{id}/draws` names no participant, so there is nothing to compare. It asks
+instead whether the caller has a membership in that year, an ended one included; an admin
+passes, because their draws view reads the same endpoint. Being signed in is not enough: the
+realm lets anybody create an account.
+
 ---
 
 ## 3. Event sourcing and CQRS
@@ -87,6 +92,11 @@ command DTO
       → repository         transactionally(): events + projection, one COMMIT
         → CommandResult    202 accepted
 ```
+
+A handler that writes more than one thing wraps them in
+[Transaction](src/Application/Command/Transaction.php)`::run()`: the ticket with its fees, a
+draw with the evaluation of its rows. The repositories inside only commit a transaction they
+opened themselves, so they join that one and the command has a single COMMIT.
 
 Aggregates record their events through the trait
 [RecordsEvents](src/Domain/Model/RecordsEvents.php). Saving goes through
@@ -157,7 +167,7 @@ useful nonetheless — that is where a retry looks up what the first attempt pro
 
 ## 4. Class map
 
-186 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
+188 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
 The namespace root is historically `BettingGame\`, despite the lotto domain.
 
 ### Domain (`src/Domain/`)

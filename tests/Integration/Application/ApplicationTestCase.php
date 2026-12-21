@@ -39,6 +39,7 @@ use BettingGame\Infrastructure\Persistence\CommandLogRepository;
 use BettingGame\Infrastructure\Persistence\DrawRepository;
 use BettingGame\Infrastructure\Persistence\FeeRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantRepository;
+use BettingGame\Infrastructure\Persistence\PdoTransaction;
 use BettingGame\Infrastructure\Persistence\ProjectionStateRepository;
 use BettingGame\Infrastructure\Persistence\TicketRepository;
 use BettingGame\Infrastructure\Persistence\TippYearRepository;
@@ -70,6 +71,7 @@ abstract class ApplicationTestCase extends IntegrationTestCase
     protected ParticipantRepository $participants;
     protected CommandLogRepository $commandLog;
     protected ProjectionStateRepository $projectionState;
+    protected PdoTransaction $transaction;
 
     protected function setUp(): void
     {
@@ -87,6 +89,7 @@ abstract class ApplicationTestCase extends IntegrationTestCase
         $this->fees = new FeeRepository($this->db, $this->eventStore, $this->projectionState);
         $this->participants = new ParticipantRepository($this->db, $this->eventStore, $this->projectionState);
         $this->commandLog = new CommandLogRepository($this->db);
+        $this->transaction = new PdoTransaction($this->db);
     }
 
     /**
@@ -149,17 +152,33 @@ abstract class ApplicationTestCase extends IntegrationTestCase
 
     protected function submitTicket(): SubmitTicketHandler
     {
-        return new SubmitTicketHandler($this->tickets, $this->tippYears, $this->betRows, $this->fees);
+        return new SubmitTicketHandler(
+            $this->tickets,
+            $this->tippYears,
+            $this->betRows,
+            $this->fees,
+            $this->transaction
+        );
     }
 
     protected function recordDraw(): RecordDrawHandler
     {
-        return new RecordDrawHandler($this->draws, $this->tippYears, $this->evaluateDrawRows());
+        return new RecordDrawHandler(
+            $this->draws,
+            $this->tippYears,
+            $this->evaluateDrawRows(),
+            $this->transaction
+        );
     }
 
     protected function correctDraw(): CorrectDrawHandler
     {
-        return new CorrectDrawHandler($this->draws, $this->tippYears, $this->evaluateDrawRows());
+        return new CorrectDrawHandler(
+            $this->draws,
+            $this->tippYears,
+            $this->evaluateDrawRows(),
+            $this->transaction
+        );
     }
 
     /** B-22: the step both of them share, so both reach the same rows. */
@@ -170,7 +189,7 @@ abstract class ApplicationTestCase extends IntegrationTestCase
 
     protected function recordDrawWinnings(): RecordDrawWinningsHandler
     {
-        return new RecordDrawWinningsHandler($this->draws, $this->tickets);
+        return new RecordDrawWinningsHandler($this->draws, $this->tickets, $this->transaction);
     }
 
     protected function recordFeePayment(): RecordFeePaymentHandler
