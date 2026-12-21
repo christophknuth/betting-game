@@ -123,9 +123,12 @@ final class BetRowRepository extends EventSourcedRepository implements BetRowRep
     /**
      * The rows that go on a ticket starting on the given day.
      *
-     * Two filters, and both matter: the period has to cover the ticket's first
-     * day, and the participant has to be an active member. Someone who left
-     * keeps their row in the table but must not end up on a new ticket.
+     * Three filters, and all of them matter: the period has to cover the
+     * ticket's first day, the membership has to be active, and so does the
+     * participant. Someone who left keeps their row in the table but must not
+     * end up on a new ticket - and deactivating them (B-25) does not touch the
+     * membership, so asking for that alone kept billing somebody who had
+     * stopped playing.
      *
      * @return list<BetRow>
      */
@@ -139,9 +142,11 @@ final class BetRowRepository extends EventSourcedRepository implements BetRowRep
             JOIN membership m
                 ON m.participant_id = br.participant_id
                AND m.tipp_year_id = bp.tipp_year_id
+            JOIN participant p ON p.participant_id = br.participant_id
             WHERE bp.tipp_year_id = ?
               AND ? BETWEEN bp.start_date AND bp.end_date
               AND m.status = 'active'
+              AND p.status = 'active'
             ORDER BY br.participant_id
             ",
             [$tippYearId, $periodStart->format('Y-m-d')]

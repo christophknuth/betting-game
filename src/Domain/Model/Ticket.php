@@ -6,6 +6,7 @@ namespace BettingGame\Domain\Model;
 
 use BettingGame\Domain\Event\TicketSubmitted;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
+use BettingGame\Domain\ValueObject\DateRange;
 use BettingGame\Domain\ValueObject\DrawSchedule;
 use BettingGame\Domain\ValueObject\EvenSplit;
 use BettingGame\Domain\ValueObject\LottoNumbers;
@@ -61,6 +62,7 @@ final class Ticket
         int $tippYearId,
         DateTimeImmutable $periodStart,
         DrawSchedule $schedule,
+        DateRange $tippYearRange,
         float $ticketCostPerRow,
         array $rows,
         ?Superzahl $superzahl = null,
@@ -81,6 +83,18 @@ final class Ticket
         // period.
         $periodEnd = $schedule->periodEnd($periodStart);
         $drawCount = $schedule->drawCount();
+
+        // Every draw of the ticket has to belong to the year that pays for it.
+        // One after the year's last day belongs to the next one, where no
+        // ticket covers it: its winnings could not be booked in either, while
+        // the draw was billed all the same.
+        $period = new DateRange($periodStart, $periodEnd);
+
+        if (!$tippYearRange->covers($period)) {
+            throw new BusinessRuleViolationException(
+                sprintf('The ticket runs %s and is not inside the tipp year %s', $period, $tippYearRange)
+            );
+        }
 
         // The Bearbeitungsentgelt is charged once for the Spielauftrag, not per
         // row and not per draw - which is why it is added rather than folded

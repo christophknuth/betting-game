@@ -189,7 +189,7 @@
           einem laufenden Tippjahr angenommen — siehe die Checkliste oben.
         </p>
         <p class="state note">
-          Der Schein übernimmt alle Reihen mit aktiver Teilnahme und erzeugt je Teilnehmer
+          Der Schein übernimmt die Reihen aller aktiven Teilnehmer und erzeugt je Teilnehmer
           eine Gebühr. Eine spätere Korrektur einer Reihe ändert ihn nicht mehr.
         </p>
         <!--
@@ -202,6 +202,14 @@
         >
           Der Schein läuft bis <strong>{{ formatDate(schedule.periodEnd) }}</strong> und nimmt
           an <strong>{{ schedule.drawCount }}</strong> Ziehungen teil.
+        </p>
+        <p
+          v-if="outsideTippYear"
+          class="state note"
+        >
+          <strong>So wird der Schein nicht angenommen.</strong> Er muss ganz im Tippjahr
+          liegen, also zwischen {{ formatDate(year.startDate) }} und
+          {{ formatDate(year.endDate) }}.
         </p>
         <p
           v-if="applicableFee !== null"
@@ -322,6 +330,15 @@ const schedule = computed(() => drawSchedule(
   newTicket.durationWeeks,
   newTicket.drawDays
 ))
+
+// The API refuses such a ticket; saying so here saves the round trip. Dates as
+// 'YYYY-MM-DD' compare correctly as the strings they are.
+const outsideTippYear = computed(() =>
+  schedule.value !== null && year.value !== null && (
+    newTicket.periodStart < year.value.startDate ||
+    schedule.value.periodEnd > year.value.endDate
+  )
+)
 
 // Shown while the form is being filled in, so the cost is visible before the
 // ticket is submitted rather than after. The API decides the actual rate.
