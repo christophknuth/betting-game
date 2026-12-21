@@ -18,12 +18,13 @@ test.describe('participant read views (testuser, participant 2)', () => {
    * pick from and the field that used to ask for a period id was a lookup
    * nobody could perform. The seed takes the first free calendar year (tipp
    * years may not overlap), so which of the two tests below runs depends on
-   * whether that landed in this year - exactly one of them always does.
+   * whether that one or one from an earlier run covers today - exactly one of
+   * them always does.
    */
-  const seededYearIsRunning = () => readFixture().calendarYear === new Date().getFullYear()
+  const betRowRunsToday = () => readFixture().betRowRunsToday
 
   test('B-01: sees the assigned bet row with its six numbers', async ({ page }) => {
-    test.skip(!seededYearIsRunning(), 'the seeded tipp year is not the running one')
+    test.skip(!betRowRunsToday(), 'no seeded tipp year covers today')
 
     // Login lands on /bet-row already
     const numbers = page.locator('.numbers .ball')
@@ -33,7 +34,7 @@ test.describe('participant read views (testuser, participant 2)', () => {
   })
 
   test('B-01: says so when no period is running today', async ({ page }) => {
-    test.skip(seededYearIsRunning(), 'the seeded tipp year is the running one')
+    test.skip(betRowRunsToday(), 'a seeded tipp year covers today')
 
     // A 404 is an answer here, not a fault - and it has to read as one.
     await expect(page.locator('.state.empty')).toBeVisible()

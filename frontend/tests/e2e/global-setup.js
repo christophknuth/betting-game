@@ -116,6 +116,28 @@ async function nextFreeYear(adminToken) {
 }
 
 /**
+ * Whether testuser has a bet row for today - from this run or an earlier one.
+ *
+ * The year this run seeds is not the only one on a stack that has seen the
+ * suite before: the first run took the current year, and its rows still apply
+ * while this one works on a year further on. Every seeded year gives testuser
+ * the same six numbers; the wizard's years give them none, hence the name.
+ *
+ * Read off the years rather than off the bet row itself, which is the answer
+ * the specs are there to check.
+ */
+async function aSeededYearCoversToday() {
+  const today = new Date().toISOString().slice(0, 10)
+  const { data } = await axios.get(`${API_URL}/admin/tipp-years`, {
+    headers: { Authorization: `Bearer ${await token('admin', 'admin123')}` }
+  })
+
+  return data.tippYears.some(year =>
+    year.name.startsWith('E2E ') && year.startDate <= today && today <= year.endDate
+  )
+}
+
+/**
  * The one draw the seeded ticket plays: a week from New Year's Day, Wednesdays.
  *
  * Every run gets its own calendar year, so a fixed 7 January is a Wednesday in
@@ -204,6 +226,7 @@ async function seedTippYear(api, calendarYear) {
     betPeriodId,
     ticketId: ticket.resourceId,
     drawId,
+    betRowRunsToday: await aSeededYearCoversToday(),
     adminFeeId: feeOf(1),
     participantFeeId: feeOf(2)
   }
