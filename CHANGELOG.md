@@ -6,6 +6,33 @@ what was changed when, and why.
 
 ---
 
+## A ticket plays the draw days it was handed in for (2026-12-22)
+
+The draw days decided what a ticket cost, and after that nothing asked for them again. Which
+ticket a draw belonged to was a question of the period alone, so a slip for Wednesdays was
+evaluated on Saturdays and had their winnings booked to it. With one slip per draw day it was
+worse: the one handed in last took the other one's draws.
+
+`TicketRepository::playsOn()` is the condition now, next to `COVERING_TICKET_ORDER` and for
+the same three readers — the write path, the query behind B-05 and the projector. Tickets from
+before the Laufzeit was recorded carry no draw days and go on playing their whole period.
+
+**A draw has to fall on a Wednesday or a Saturday**, when it is recorded and when it is
+corrected. One already stored under another day still loads, so that it can be put right.
+
+**Recorded winnings are shown with the ticket they were booked to.** The list worked the
+ticket out afresh even then, and a slip entered afterwards ended up under the amount another
+one had won.
+
+What is already in a database: winnings stay booked where they were until they are recorded
+again. Draws without winnings keep the hits of the wrong ticket until the projection is
+rebuilt — `POST /admin/projections/draw_read_model/rebuild` works them out by the new rule.
+
+The E2E seed recorded its draw on 7 January of whichever year was free. That is a Wednesday in
+2026 and a Thursday in 2027, so it takes the first Wednesday now.
+
+---
+
 ## A ticket stays inside its year, and carries only who still plays (2026-12-22)
 
 Two rules the stories had left open, decided by the syndicate.

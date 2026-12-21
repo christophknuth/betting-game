@@ -74,6 +74,17 @@ final class DrawSchedule
     }
 
     /**
+     * Whether 6 aus 49 is drawn on this day at all.
+     *
+     * Asked of a draw rather than of a ticket: there is nothing on a Monday
+     * that anybody could have recorded, only a date somebody mistyped.
+     */
+    public static function isDrawDay(DateTimeImmutable $date): bool
+    {
+        return in_array((int) $date->format('N'), self::WEEKDAYS[self::BOTH], true);
+    }
+
+    /**
      * The last day the Spielauftrag plays, both ends included.
      *
      * A Laufzeit of n weeks covers n × 7 days counting the day of submission,

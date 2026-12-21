@@ -25,7 +25,7 @@ final class TicketRepository extends EventSourcedRepository implements TicketRep
     private const STREAM_PREFIX = 'ticket-';
 
     /**
-     * Which of the tickets covering a date the draw belongs to.
+     * Which of the tickets playing on a date the draw belongs to.
      *
      * Periods may overlap: `uk_year_period` only keeps two tickets from
      * *starting* on the same day, and since the Laufzeit is chosen in weeks a
@@ -43,6 +43,33 @@ final class TicketRepository extends EventSourcedRepository implements TicketRep
      * to the same answer.
      */
     public const COVERING_TICKET_ORDER = 'ORDER BY period_start DESC, ticket_id DESC LIMIT 1';
+
+    /**
+     * Which tickets play on a date at all: inside the period, and on a draw day
+     * the ticket was handed in for.
+     *
+     * The period alone is not enough. A slip for Wednesdays was paid for
+     * Wednesdays - evaluated on a Saturday it wins money nobody was paid, and
+     * where it was handed in after the Saturday slip it took that one's draws.
+     *
+     * One condition for the same three callers as the order above, for the same
+     * reason. Tickets from before the Laufzeit was recorded carry no draw days
+     * and play their whole period, which is what they were billed for.
+     *
+     * @param literal-string $date a placeholder or a column, never a value. It
+     *     appears twice, so a placeholder has to be bound twice.
+     *
+     * @return literal-string
+     */
+    public static function playsOn(string $date): string
+    {
+        return "$date BETWEEN period_start AND period_end
+            AND (
+                draw_days IS NULL
+                OR draw_days = 'both'
+                OR draw_days = CASE WEEKDAY($date) WHEN 2 THEN 'wednesday' WHEN 5 THEN 'saturday' END
+            )";
+    }
 
     /** The read model this repository keeps current; see EventSourcedRepository. */
     protected function projectionName(): string
@@ -157,13 +184,15 @@ final class TicketRepository extends EventSourcedRepository implements TicketRep
         return $row === null ? null : $this->toAggregate($row);
     }
 
-    /** See COVERING_TICKET_ORDER for which ticket wins where periods overlap. */
+    /** See playsOn() for what covering means, COVERING_TICKET_ORDER for which one wins. */
     public function findCovering(int $tippYearId, DateTimeImmutable $date): ?Ticket
     {
+        $day = $date->format('Y-m-d');
+
         $row = $this->db->fetchOne(
-            'SELECT * FROM ticket WHERE tipp_year_id = ? AND ? BETWEEN period_start AND period_end '
+            'SELECT * FROM ticket WHERE tipp_year_id = ? AND ' . self::playsOn('?') . ' '
             . self::COVERING_TICKET_ORDER,
-            [$tippYearId, $date->format('Y-m-d')]
+            [$tippYearId, $day, $day]
         );
 
         return $row === null ? null : $this->toAggregate($row);

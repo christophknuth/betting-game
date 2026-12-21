@@ -19,7 +19,8 @@ interface TicketRepositoryInterface
     public function findByPeriodStart(int $tippYearId, DateTimeImmutable $periodStart): ?Ticket;
 
     /**
-     * The ticket a draw belongs to: the one whose period contains the draw date.
+     * The ticket a draw belongs to: the one whose period contains the draw date
+     * and which was handed in for that draw day.
      */
     public function findCovering(int $tippYearId, DateTimeImmutable $date): ?Ticket;
 

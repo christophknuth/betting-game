@@ -116,6 +116,19 @@ async function nextFreeYear(adminToken) {
 }
 
 /**
+ * The one draw the seeded ticket plays: a week from New Year's Day, Wednesdays.
+ *
+ * Every run gets its own calendar year, so a fixed 7 January is a Wednesday in
+ * the first of them and a Thursday in the next - a day without a draw.
+ */
+function firstWednesdayOf(calendarYear) {
+  const day = new Date(Date.UTC(calendarYear, 0, 1))
+  day.setUTCDate(1 + (3 - day.getUTCDay() + 7) % 7)
+
+  return day.toISOString().slice(0, 10)
+}
+
+/**
  * Seeds one full tipp year (period, two members, bet rows, a submitted
  * ticket, a recorded and evaluated draw) through the real command handlers -
  * the same walkthrough QUICKSTART.md documents via curl, run here so the E2E
@@ -163,7 +176,7 @@ async function seedTippYear(api, calendarYear) {
 
   const draw = await api('POST', '/admin/draws', {
     tippYearId,
-    drawDate: `${calendarYear}-01-07`,
+    drawDate: firstWednesdayOf(calendarYear),
     numbers: [7, 8, 9, 10, 11, 44],
     superzahl: 7
   })

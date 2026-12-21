@@ -8,6 +8,7 @@ use BettingGame\Domain\Event\DrawCorrected;
 use BettingGame\Domain\Event\DrawRecorded;
 use BettingGame\Domain\Event\DrawWinningsRecorded;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
+use BettingGame\Domain\ValueObject\DrawSchedule;
 use BettingGame\Domain\ValueObject\LottoNumbers;
 use BettingGame\Domain\ValueObject\Superzahl;
 use BettingGame\Domain\ValueObject\WinningClass;
@@ -45,6 +46,8 @@ final class Draw
         LottoNumbers $numbers,
         Superzahl $superzahl
     ): self {
+        self::assertDrawDay($drawDate);
+
         $draw = new self(
             $id,
             $tippYearId,
@@ -110,6 +113,8 @@ final class Draw
             );
         }
 
+        self::assertDrawDay($drawDate);
+
         $unchanged = $drawDate->format('Y-m-d') === $this->drawDate->format('Y-m-d')
             && $this->numbers !== null && $numbers->equals($this->numbers)
             && $this->superzahl !== null && $superzahl->equals($this->superzahl);
@@ -137,6 +142,21 @@ final class Draw
             $previousNumbers?->toArray() ?? [],
             $previousSuperzahl?->value()
         ));
+    }
+
+    /**
+     * Checked where a date is entered and not in `fromProjection()`: a draw
+     * recorded under a wrong day before this rule existed still has to load,
+     * or nobody could correct it.
+     */
+    private static function assertDrawDay(DateTimeImmutable $drawDate): void
+    {
+        if (!DrawSchedule::isDrawDay($drawDate)) {
+            throw new BusinessRuleViolationException(sprintf(
+                'There is no draw on %s, 6 aus 49 is drawn on Wednesday and Saturday',
+                $drawDate->format('Y-m-d')
+            ));
+        }
     }
 
     /**
