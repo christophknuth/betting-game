@@ -230,8 +230,18 @@
       </form>
     </div>
 
+    <!-- B-29: einmal ausgeschüttet, bleibt nur noch die Korrektur -->
+    <PayoutCorrection
+      v-if="year.status === 'distributed'"
+      :tipp-year-id="year.tippYearId"
+      @corrected="reload"
+    />
+
     <!-- B-13 -->
-    <div class="card section">
+    <div
+      v-else
+      class="card section"
+    >
       <h3>Jahresausschüttung buchen</h3>
       <form @submit.prevent="distributePayout">
         <div class="field">
@@ -246,12 +256,13 @@
             v-model="payout.confirm"
             type="checkbox"
           >
-          Ja, ausschütten — die Buchung ist nicht rücknehmbar.
+          Ja, ausschütten — danach sind nur noch Korrekturen mit Begründung möglich.
         </label>
         <p class="state note">
-          Alle Gewinne des Jahres werden gleichmäßig auf die Teilnehmer verteilt —
-          unabhängig davon, wie viele Perioden jemand bezahlt hat. Möglich erst, wenn das
-          Tippjahr abgeschlossen ist.
+          Alle Gewinne des Jahres werden gleichmäßig auf die aktiven Teilnehmer verteilt —
+          unabhängig davon, wie viele Perioden jemand bezahlt hat. Wer inaktiv ist, wird nur
+          an den Ziehungen beteiligt, deren Schein er bezahlt hat oder deren Gebühr erlassen
+          wurde. Möglich erst, wenn das Tippjahr abgeschlossen ist.
         </p>
         <button
           class="btn-danger"
@@ -270,6 +281,7 @@
 import { computed, onMounted, reactive, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import CommandFeedback from '@/components/CommandFeedback.vue'
+import PayoutCorrection from '@/components/PayoutCorrection.vue'
 import TippYearChecklist from '@/components/TippYearChecklist.vue'
 import TippYearStatusSelect from '@/components/TippYearStatusSelect.vue'
 import api from '@/services/api'

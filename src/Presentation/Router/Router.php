@@ -200,6 +200,14 @@ final class Router
                 'role' => 'admin',
                 'command' => true,
             ]);
+            // B-29. PUT on the same address, like correcting a draw: it states
+            // what the distribution should have been.
+            $r->addRoute('PUT', '/admin/tipp-years/{tippYearId:\d+}/payout', [
+                'controller' => 'AdminTippYearController',
+                'method' => 'correctPayout',
+                'role' => 'admin',
+                'command' => true,
+            ]);
 
             // --- Operations (OPS-01, OPS-03, OPS-04) ---
 

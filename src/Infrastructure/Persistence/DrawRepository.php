@@ -192,6 +192,29 @@ final class DrawRepository extends EventSourcedRepository implements DrawReposit
         return $row === null ? 0.0 : Row::float($row, 'total');
     }
 
+    /** @return array<int, float> */
+    public function winningsPerTicket(int $tippYearId): array
+    {
+        $rows = $this->db->fetchAll(
+            '
+            SELECT r.ticket_id, SUM(r.total_amount) AS total
+            FROM ticket_draw_result r
+            JOIN draw d ON d.draw_id = r.draw_id
+            WHERE d.tipp_year_id = ?
+            GROUP BY r.ticket_id
+            ORDER BY r.ticket_id
+            ',
+            [$tippYearId]
+        );
+
+        $winnings = [];
+        foreach ($rows as $row) {
+            $winnings[Row::int($row, 'ticket_id')] = Row::float($row, 'total');
+        }
+
+        return $winnings;
+    }
+
     /**
      * @param list<array{ticketRowId: int, matchedNumbers: int, superzahlMatched: bool,
      *     winningClass: int|null, amount: float}> $matches

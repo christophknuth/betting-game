@@ -25,7 +25,8 @@ during that month.
 
 Winnings accrue **per draw for the ticket as a whole**, are collected over the tipp year and
 distributed **evenly across all participants** at the end of the year — regardless of how
-many periods anyone paid for.
+many periods anyone paid for. Somebody who became inactive during the year shares only in the
+draws they paid for.
 
 Joining and leaving are regularly possible **only at the turn of the year**, in the course of
 the yearly distribution. The bet row changes with the period.
@@ -36,7 +37,8 @@ the yearly distribution. The bet row changes with the period.
 |---|---|
 | Tipp year | A freely definable period, not a calendar year — `TippYear.start_date`/`end_date` |
 | Bet period | A freely chosen period within the tipp year — `BetPeriod.start_date`/`end_date`, non-overlapping |
-| Distribution of winnings | Evenly across all participants of the tipp year |
+| Distribution of winnings | Evenly across all participants of the tipp year; an inactive one only in the draws of the tickets they paid for |
+| A mistake in the distribution | Correctable, with a reason (B-29) — never by booking it a second time |
 | Changing a bet row | One row per period (enforced through the UK `(participant_id, bet_period_id)`) |
 | Bonus number | Per ticket, from the lot number — a bet row is only the six numbers |
 
@@ -147,6 +149,7 @@ in this order.
 | **B-11** | As an **administrator** I want to add a participant to a tipp year. | `POST /admin/tipp-years/{id}/members` | **Membership** | 🟢 ♻️ |
 | **B-12** | As an **administrator** I want to record the monthly ticket, so that fees come into being and draws can be attributed. | `POST /admin/tipp-years/{id}/tickets` | **Ticket**, **TicketRow**, **Fee** per participant | 🟢 |
 | **B-13** | As an **administrator** I want to record the yearly distribution, so that every participant receives their share. | `POST /admin/tipp-years/{id}/payout` | **Payout**, **PayoutShare** | 🟢 |
+| **B-29** | As an **administrator** I want to correct a distribution that was booked wrongly, with a reason, so that a mistake can be put right without the first version disappearing. | `PUT /admin/tipp-years/{id}/payout` | **Payout**, **PayoutShare**, **TicketDrawResult** | 🟢 |
 | **B-18** | As an **administrator** I want to set the status of a tipp year, so that I can start it, end it and correct a wrong booking. | `PUT /admin/tipp-years/{id}/status` | **TippYear** | 🟢 |
 | **B-21** | As an **administrator** I want to create a participant and see the existing ones, so that I can add them to a tipp year. | `POST`/`GET /admin/participants` | **Participant** | 🟢 |
 | **B-25** | As an **administrator** I want to correct a participant's name and record that somebody no longer plays, so that the roster matches the syndicate without losing what has been booked. | `PUT /admin/participants/{id}`, `PUT /admin/participants/{id}/status` | **Participant** | 🟢 |
@@ -164,8 +167,13 @@ in this order.
 - B-12: because the fee is charged once, the total is generally **not** a multiple of the row count. The shares are split in whole cents with the remainder on the first, so they add back up to the ticket exactly — rounding each share separately would under-bill the syndicate by a cent per ticket
 - B-12: the ticket and all of its fees are written in one transaction. Either everybody on it is billed or it has not been handed in — a ticket with half its fees could not be completed, and not be repeated either, because its period was taken
 - B-12: the rows are copied into **TicketRow** as a snapshot — a later correction to the **BetRow** does not change submitted tickets
-- B-13: `total_winnings` = the sum of all **TicketDrawResult** of the year; `share_per_participant = total_winnings / participant_count`; the rounding difference goes onto the first share
-- B-13: `409` when the tipp year is not `closed`, or a distribution already exists
+- B-13: `total_winnings` = the sum of all **TicketDrawResult** of the year. An **active** member shares in every draw of it, whatever they paid. An **inactive** one shares only in the draws of tickets whose **Fee** is settled — `paid`, or `waived`, because then the syndicate decided not to ask for it. Each ticket's winnings are split evenly among those entitled to it; the rounding difference goes onto the first share
+- B-13: every member has a share on record, `0.00` included. `share_per_participant` is what an active member gets. `409` when a ticket won something and nobody is entitled to it — money is not quietly dropped
+- B-13: `409` when the tipp year is not `closed`, or a distribution already exists. The second is asked of the **Payout**, not of the status: B-18 can set the status back, and what was distributed stays distributed
+- B-29: takes a **reason** (`400` without one) and, optionally, the draws whose winnings were wrong, in the two shapes B-23 allows. The shares are always computed from scratch by the rule of B-13; nobody types one in. Without any draw it answers a change in what the shares rest on — a fee paid late, somebody marked inactive by mistake
+- B-29: once a year is distributed this is the **only** way its winnings change; B-09 answers `409`. Changed on their own they left every participant looking at a total their share did not come from. A forgotten draw can still be recorded (B-08), and its winnings come in with a correction
+- B-29: records `tipp_year.payout_corrected` with the shares and the total before and after, the draws, the reason and who booked it. The original event stays, so OPS-03 shows both. All of it is one transaction: one draw that does not belong to the year and nothing is booked
+- B-29: `409` when nothing was distributed yet, and when there is neither a draw nor a changed share — an event that describes no change does not belong in the history
 - B-21: no `user_id` — identity comes from the Keycloak token, and the `user` table dates
   from before that and is no longer written by any projector. Linking an account is E1-01
 - B-21: the participant is active immediately. `ParticipantApproved` models the approval of a
@@ -176,7 +184,7 @@ in this order.
 - B-25: the name is the only thing corrected. It is not copied into any read model — fees, rows, memberships and payout shares join the participant — so one write fixes it everywhere, and the event keeps the previous name for the history
 - B-25: `409` on renaming to the name they already have, and on setting the status they already have. An event that describes no change does not belong in the history
 - B-25: **there is no delete.** A participant is referenced by memberships, bet rows, fees and payout shares of played years; removing the row would take those with it or leave them pointing nowhere. `is_active = false` says "plays no more" and changes only what happens next
-- B-25: an inactive participant is on **no new ticket** and is not billed for one, although their membership stays. Tickets already handed in keep their row and their fee, and somebody reactivated is on the next one again. Their share of the yearly distribution is untouched by this — B-13 counts members
+- B-25: an inactive participant is on **no new ticket** and is not billed for one, although their membership stays. Tickets already handed in keep their row and their fee, and somebody reactivated is on the next one again. What they get from the yearly distribution depends on what they paid for, see B-13
 - B-25: an inactive participant is refused by **B-11** (`409`) and left out of `GET /admin/participants?active=true`, which is what the pickers ask for. The roster itself shows everybody — otherwise nobody could be brought back
 - B-25: `isActive` is required on the status route. A body without it would deactivate somebody by default, which is not a request anybody made
 
@@ -198,7 +206,7 @@ change unattended.
 - B-20: "expired" means `end_date < today` **and** status `running`
 - B-20: the run sets the year to `closed` and, if a successor is configured, that one to `running` — both through the same path as B-18, so that the rule "only one running year" and the event history stay the same
 - B-20: the run is **idempotent** and has to run a second time without consequence; it may well run several times in parallel, so the unique key has to decide
-- B-20: distribution does **not** happen automatically. B-13 demands an explicit confirmation and cannot be taken back — that stays a human decision
+- B-20: distribution does **not** happen automatically. B-13 demands an explicit confirmation — that stays a human decision
 - B-20: the run writes into the command history like any other write, so that it is recognisable afterwards that an automation made the booking and not an administrator
 
 **Open design questions:**
@@ -379,7 +387,7 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 555 test methods (277 unit, 278 integration), which PHPUnit reports as 589 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 581 test methods (283 unit, 298 integration), which PHPUnit reports as 615 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
 | [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 25 paths, 28 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
@@ -390,12 +398,12 @@ model.
 
 | Stage | Stories | Done |
 |---|---|---|
-| Base | 18 | **18** — all |
+| Base | 29 | **27** — open are B-19 and B-20, the turn of the year |
 | E1 | 9 | 1 — E1-01 (self-registration) |
 | E2 | 7 | partly present, but no longer routed |
 | Operations | 4 | **4** — all |
 
-The base version is therefore complete and can be played through without reaching into the
+The base version can therefore be played through completely without reaching into the
 database. The existing code covers sports betting (E2) fairly thoroughly — of that, it is
 mainly the infrastructure that is usable for the base version, not the domain logic.
 
@@ -422,6 +430,7 @@ mainly the infrastructure that is usable for the base version, not the domain lo
 | B-11 | `POST /admin/tipp-years/{id}/members` | `AddMemberHandler` | — |
 | B-12 | `POST /admin/tipp-years/{id}/tickets` | `SubmitTicketHandler` | — |
 | B-13 | `POST /admin/tipp-years/{id}/payout` | `DistributePayoutHandler` | — |
+| B-29 | `PUT /admin/tipp-years/{id}/payout` | `CorrectPayoutHandler` | — |
 | B-18 | `PUT /admin/tipp-years/{id}/status` | `ChangeTippYearStatusHandler` | — |
 | B-14 | `POST`/`GET /admin/tipp-years/{id}/bet-periods` | `CreateBetPeriodHandler` | `GetBetPeriodsHandler` |
 | B-21 | `POST`/`GET /admin/participants` | `CreateParticipantHandler` | `GetParticipantsHandler` |
@@ -534,8 +543,8 @@ one.
 
 ## Tests
 
-555 test methods (277 unit across 26 files, 278 integration across 27 files), which PHPUnit
-reports as 589 tests because a data provider counts each of its data sets. The integration
+581 test methods (283 unit across 27 files, 298 integration across 28 files), which PHPUnit
+reports as 615 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 

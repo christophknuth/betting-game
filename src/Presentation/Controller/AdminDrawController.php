@@ -11,9 +11,9 @@ use BettingGame\Application\Command\RecordDrawHandler;
 use BettingGame\Application\Command\RecordDrawWinningsCommand;
 use BettingGame\Application\Command\RecordDrawWinningsHandler;
 use BettingGame\Presentation\Http\Input;
-use BettingGame\Presentation\Http\InvalidInputException;
 use BettingGame\Presentation\Http\JsonResponse;
 use BettingGame\Presentation\Http\Request;
+use BettingGame\Presentation\Http\WinningsInput;
 
 /**
  * B-08 and B-09: the draw, and what the ticket won in it.
@@ -85,48 +85,8 @@ final class AdminDrawController
                 // per class replace it. Which of the two belongs there is a
                 // domain rule and is answered by WinningStatement, not here.
                 Input::optionalFloat($body, 'totalAmount'),
-                $this->winningClasses($body)
+                WinningsInput::classes($body)
             ))->toArray()
         );
-    }
-
-    /**
-     * What one row of each winning class was paid - the second way of stating
-     * what the ticket won (B-23).
-     *
-     * Omitting it is normal, and then the ticket total has to be there instead.
-     * What is not acceptable is a half-filled entry, so anything present has to
-     * carry both a class and an amount.
-     *
-     * @param array<string, mixed> $body
-     *
-     * @return list<array{winningClass: int, amountPerRow: float}>
-     */
-    private function winningClasses(array $body): array
-    {
-        $raw = $body['winningClasses'] ?? null;
-
-        if ($raw === null) {
-            return [];
-        }
-
-        if (!is_array($raw)) {
-            throw new InvalidInputException('winningClasses must be an array');
-        }
-
-        $classes = [];
-        foreach ($raw as $entry) {
-            if (!is_array($entry)) {
-                throw new InvalidInputException('Each winning class must be an object');
-            }
-
-            /** @var array<string, mixed> $entry */
-            $classes[] = [
-                'winningClass' => Input::int($entry, 'winningClass'),
-                'amountPerRow' => Input::float($entry, 'amountPerRow'),
-            ];
-        }
-
-        return $classes;
     }
 }

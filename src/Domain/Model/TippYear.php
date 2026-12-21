@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace BettingGame\Domain\Model;
 
 use BettingGame\Domain\Event\MemberAdded;
+use BettingGame\Domain\Event\PayoutCorrected;
 use BettingGame\Domain\Event\PayoutDistributed;
 use BettingGame\Domain\Event\TippYearCreated;
 use BettingGame\Domain\Event\TippYearStatusChanged;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use BettingGame\Domain\ValueObject\DateRange;
+use BettingGame\Domain\ValueObject\PayoutShares;
 use BettingGame\Domain\ValueObject\ProcessingFees;
 use BettingGame\Domain\ValueObject\TippYearStatus;
 use DateTimeImmutable;
@@ -136,8 +138,8 @@ final class TippYear
      *
      * Deliberately not a fixed state machine. Which year runs is an operational
      * decision, and the administrator has to be able to correct one: a year
-     * closed a week too early, one started by mistake, one whose distribution
-     * was booked before the last draw was in. A graph that only goes forwards
+     * closed a week too early, one started by mistake, one set to `distributed`
+     * before anything was. A graph that only goes forwards
      * would not prevent those corrections - it would push them into the
      * database, where they leave no event behind and nobody can see them.
      *
@@ -223,6 +225,47 @@ final class TippYear
             $participantCount,
             $sharePerParticipant,
             $shares,
+            $bookedBy
+        ));
+    }
+
+    /**
+     * B-29: puts a booked distribution right.
+     *
+     * The status is left alone. That there is a distribution to correct is
+     * asked of the payout itself, by the handler - a year can carry the status
+     * without one, and one without the status (B-18).
+     *
+     * @param list<array{participant_id: int, amount: float}> $previousShares
+     * @param list<int>                                       $drawIds draws whose
+     *     winnings were corrected along with it
+     */
+    public function correctPayout(
+        PayoutShares $shares,
+        float $previousTotalWinnings,
+        array $previousShares,
+        array $drawIds,
+        string $reason,
+        ?string $bookedBy = null
+    ): void {
+        // Money people were told about is changing. The figures say what
+        // changed; only this says why.
+        if (trim($reason) === '') {
+            throw new BusinessRuleViolationException('A correction of the distribution needs a reason');
+        }
+
+        $this->version++;
+
+        $this->recordEvent(new PayoutCorrected(
+            (string) $this->id,
+            $shares->total(),
+            $shares->count(),
+            $shares->fullShare(),
+            $shares->shares(),
+            $previousTotalWinnings,
+            $previousShares,
+            $drawIds,
+            trim($reason),
             $bookedBy
         ));
     }

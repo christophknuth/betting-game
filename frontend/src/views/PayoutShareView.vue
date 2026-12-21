@@ -4,7 +4,8 @@
       <div>
         <h1>Mein Gewinnanteil</h1>
         <p class="subtitle">
-          Die Jahresgewinne werden am Jahresende gleichmäßig auf alle Teilnehmer verteilt.
+          Die Jahresgewinne werden am Jahresende gleichmäßig auf alle Teilnehmer verteilt. Wer
+          vorher ausgeschieden ist, erhält einen Anteil an den Ziehungen, die er bezahlt hat.
         </p>
       </div>
     </div>

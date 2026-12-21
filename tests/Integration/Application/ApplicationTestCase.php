@@ -6,10 +6,12 @@ namespace BettingGame\Tests\Integration\Application;
 
 use BettingGame\Application\Command\AddMemberHandler;
 use BettingGame\Application\Command\AssignBetRowHandler;
+use BettingGame\Application\Command\BookDrawWinnings;
 use BettingGame\Application\Command\ChangeParticipantStatusHandler;
 use BettingGame\Application\Command\ChangeTippYearStatusCommand;
 use BettingGame\Application\Command\ChangeTippYearStatusHandler;
 use BettingGame\Application\Command\CorrectDrawHandler;
+use BettingGame\Application\Command\CorrectPayoutHandler;
 use BettingGame\Application\Command\CreateBetPeriodHandler;
 use BettingGame\Application\Command\EvaluateDrawRows;
 use BettingGame\Application\Command\CreateParticipantHandler;
@@ -189,7 +191,22 @@ abstract class ApplicationTestCase extends IntegrationTestCase
 
     protected function recordDrawWinnings(): RecordDrawWinningsHandler
     {
-        return new RecordDrawWinningsHandler($this->draws, $this->tickets, $this->transaction);
+        return new RecordDrawWinningsHandler($this->draws, $this->tippYears, $this->bookDrawWinnings());
+    }
+
+    protected function bookDrawWinnings(): BookDrawWinnings
+    {
+        return new BookDrawWinnings($this->draws, $this->tickets, $this->transaction);
+    }
+
+    protected function correctPayout(): CorrectPayoutHandler
+    {
+        return new CorrectPayoutHandler(
+            $this->tippYears,
+            $this->draws,
+            $this->bookDrawWinnings(),
+            $this->transaction
+        );
     }
 
     protected function recordFeePayment(): RecordFeePaymentHandler

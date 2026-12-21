@@ -29,6 +29,8 @@ final class TippYearProjector implements Projector
 
     public const EVENT_PAYOUT_DISTRIBUTED = 'tipp_year.payout_distributed';
 
+    public const EVENT_PAYOUT_CORRECTED = 'tipp_year.payout_corrected';
+
     public function __construct(private Db $db)
     {
     }
@@ -46,6 +48,7 @@ final class TippYearProjector implements Projector
             self::EVENT_STATUS_CHANGED,
             self::EVENT_MEMBER_ADDED,
             self::EVENT_PAYOUT_DISTRIBUTED,
+            self::EVENT_PAYOUT_CORRECTED,
         ];
     }
 
@@ -81,6 +84,7 @@ final class TippYearProjector implements Projector
             ),
             self::EVENT_MEMBER_ADDED => $this->memberAdded($data, $record),
             self::EVENT_PAYOUT_DISTRIBUTED => $this->distributed($data, $record),
+            self::EVENT_PAYOUT_CORRECTED => $this->corrected($data, $record),
             default => null,
         };
     }
@@ -141,6 +145,40 @@ final class TippYearProjector implements Projector
     /** @param array<string, mixed> $data */
     private function distributed(array $data, RecordedEvent $record): void
     {
+        $this->payout($data, $record);
+
+        $this->db->execute(
+            'UPDATE tipp_year SET status = ?, version = ? WHERE tipp_year_id = ?',
+            [TippYearStatus::DISTRIBUTED, $record->version, Row::int($data, 'tipp_year_id')]
+        );
+    }
+
+    /**
+     * B-29: the same rows with other figures. The status is not this event's
+     * business.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function corrected(array $data, RecordedEvent $record): void
+    {
+        $this->payout($data, $record);
+
+        $this->db->execute(
+            'UPDATE tipp_year SET version = ? WHERE tipp_year_id = ?',
+            [$record->version, Row::int($data, 'tipp_year_id')]
+        );
+    }
+
+    /**
+     * An upsert like the one the repository writes. A plain INSERT broke the
+     * whole rebuild on a log with two distributions of one year, which was
+     * possible until B-29: set back to `closed`, a year could be distributed
+     * again.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function payout(array $data, RecordedEvent $record): void
+    {
         $tippYearId = Row::int($data, 'tipp_year_id');
 
         $this->db->execute(
@@ -149,6 +187,11 @@ final class TippYearProjector implements Projector
                 tipp_year_id, total_winnings, participant_count,
                 share_per_participant, distributed_at, booked_by
             ) VALUES (?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                total_winnings = VALUES(total_winnings),
+                participant_count = VALUES(participant_count),
+                share_per_participant = VALUES(share_per_participant),
+                booked_by = VALUES(booked_by)
             ',
             [
                 $tippYearId,
@@ -176,6 +219,7 @@ final class TippYearProjector implements Projector
                         "
                         INSERT INTO payout_share (payout_id, participant_id, amount, payment_status)
                         VALUES (?, ?, ?, 'open')
+                        ON DUPLICATE KEY UPDATE amount = VALUES(amount)
                         ",
                         [
                             Row::int($payout, 'payout_id'),
@@ -186,10 +230,5 @@ final class TippYearProjector implements Projector
                 }
             }
         }
-
-        $this->db->execute(
-            'UPDATE tipp_year SET status = ?, version = ? WHERE tipp_year_id = ?',
-            [TippYearStatus::DISTRIBUTED, $record->version, $tippYearId]
-        );
     }
 }

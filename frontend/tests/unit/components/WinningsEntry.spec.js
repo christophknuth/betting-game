@@ -150,4 +150,45 @@ describe('WinningsEntry', () => {
     expect(entry.find('button').attributes('disabled')).toBeDefined()
     expect(entry.text()).toContain('Wird gesendet')
   })
+
+  describe('in a distributed year (B-29)', () => {
+    const mountCorrection = (props = {}) => mount(WinningsEntry, {
+      props: { drawId: 3, winningClasses: ACHIEVED, status: 'evaluated', reasonRequired: true, ...props }
+    })
+
+    it('does not send anything without a reason', async () => {
+      const entry = mountCorrection()
+      await amountFields(entry)[0].setValue('120')
+
+      expect(entry.find('button[type=submit]').element.disabled).toBe(true)
+      await entry.find('form').trigger('submit')
+      expect(submitted(entry)).toBeNull()
+
+      await entry.find('textarea').setValue('   ')
+      expect(entry.find('button[type=submit]').element.disabled, 'blanks are not a reason').toBe(true)
+    })
+
+    it('sends the reason along with the winnings', async () => {
+      const entry = mountCorrection()
+      await entry.find('textarea').setValue('Quote falsch abgelesen')
+      await amountFields(entry)[0].setValue('120')
+      await entry.find('form').trigger('submit')
+
+      expect(submitted(entry)).toEqual({ reason: 'Quote falsch abgelesen', totalAmount: 120 })
+    })
+
+    it('asks for one to close a forgotten draw without winnings as well', async () => {
+      const entry = mountCorrection({ winningClasses: [], status: 'drawn' })
+      expect(entry.find('button').element.disabled).toBe(true)
+
+      await entry.find('textarea').setValue('Ziehung vergessen')
+      await entry.find('button').trigger('click')
+
+      expect(submitted(entry)).toEqual({ reason: 'Ziehung vergessen', totalAmount: 0 })
+    })
+  })
+
+  it('asks for no reason as long as nothing has been distributed', () => {
+    expect(mountEntry().find('textarea').exists()).toBe(false)
+  })
 })

@@ -229,14 +229,24 @@ api PUT /admin/tipp-years/1/status '{"status":"closed"}'
 ```
 
 **B-13 — record the distribution.** `confirm` missing or `false` → `409`: a distribution
-cannot be undone and is therefore never accepted, only confirmed.
+cannot be undone, only corrected, and is therefore never assumed.
 
 ```bash
 api POST /admin/tipp-years/1/payout '{"confirm":true,"note":"Year-end 2026"}'
 ```
 
 It is distributed **evenly across all participants of the tipp year**, regardless of how
-many periods anyone paid for. The rounding difference goes onto the first share.
+many periods anyone paid for. The rounding difference goes onto the first share. Somebody who
+is inactive by then shares only in the draws of the tickets they paid for.
+
+**B-29 — correct it.** The winnings of a distributed year change only this way, together with
+the shares, and only with a reason. Without `draws` the shares are worked out again as they
+are — after a fee was paid late, for instance.
+
+```bash
+api PUT /admin/tipp-years/1/payout \
+  '{"reason":"Misread the statement","draws":[{"drawId":1,"totalAmount":150.00}]}'
+```
 
 ## 8. The participant's view
 

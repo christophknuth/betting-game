@@ -4,7 +4,7 @@ How the application is built, and why. The domain is in
 [USER_STORIES.md](USER_STORIES.md), the working guide in [AGENTS.md](AGENTS.md).
 
 State: expansion stage base, fully implemented — 28 domain stories, 4 operations stories,
-30 routes.
+31 routes.
 
 ---
 
@@ -167,7 +167,7 @@ useful nonetheless — that is where a retry looks up what the first attempt pro
 
 ## 4. Class map
 
-188 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
+194 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
 The namespace root is historically `BettingGame\`, despite the lotto domain.
 
 ### Domain (`src/Domain/`)
@@ -176,7 +176,7 @@ The namespace root is historically `BettingGame\`, despite the lotto domain.
 |---|---|
 | `Model/` | 7 aggregates — `TippYear`, `BetPeriod`, `BetRow`, `Ticket`, `Draw`, `Fee`, `Participant` — plus the trait `RecordsEvents` |
 | `ValueObject/` | `LottoNumbers`, `Superzahl`, `DateRange`, `EvenSplit`, `WinningClass`, `TippYearStatus`, `ParticipantId`, `Email`, `DisplayName` |
-| `Event/` | `DomainEvent` + 17 concrete events |
+| `Event/` | `DomainEvent` + 18 concrete events |
 | `Repository/` | 10 interfaces + `RecordedEvent` |
 | `Service/` | `WinningsDistribution` |
 | `Exception/` | 7 classes under `DomainException` |
@@ -189,6 +189,9 @@ aggregate therefore cannot even get into an invalid state.
 first share. Dividing in floating point and rounding per share creates or destroys money:
 €100.00 across three gives three times €33.33 and one cent disappears. This affects the
 yearly distribution (B-13) and the split of a ticket's winnings across the rows (B-09).
+
+`PayoutShares` decides who gets what out of a year (B-13) and has three callers that must not
+disagree: booking the distribution, correcting it (B-29) and the interim figure in B-04.
 
 `WinningsDistribution` lives in the **domain service**, because two callers need the same
 calculation: the command handler when recording the winnings, and the `DrawProjector` on a
@@ -231,6 +234,7 @@ throw domain exceptions.
 | B-08 / B-09 | `RecordDraw`, `RecordDrawWinnings` | — |
 | B-10 / B-14 | `CreateTippYear`, `CreateBetPeriod` | `GetTippYears`, `GetBetPeriods` |
 | B-11 … B-13 | `AddMember`, `SubmitTicket`, `DistributePayout` | — |
+| B-29 | `CorrectPayout` | — |
 | OPS-01 / OPS-03 | — | `GetCommandStatus`, `GetAuditTrail` |
 
 ### Infrastructure (`src/Infrastructure/`)

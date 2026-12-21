@@ -6,6 +6,7 @@ namespace BettingGame\Tests\Integration\Application;
 
 use BettingGame\Application\Command\AddMemberCommand;
 use BettingGame\Application\Command\AssignBetRowCommand;
+use BettingGame\Application\Command\BookDrawWinnings;
 use BettingGame\Application\Command\CorrectDrawCommand;
 use BettingGame\Application\Command\CorrectDrawHandler;
 use BettingGame\Application\Command\CreateBetPeriodCommand;
@@ -137,10 +138,11 @@ final class AtomicCommandTest extends ApplicationTestCase
         $drawId = $this->givenAnEvaluatedTicket();
         $before = $this->snapshot();
 
+        $draws = $this->drawsThatCannotSaveMatches();
         $handler = new RecordDrawWinningsHandler(
-            $this->drawsThatCannotSaveMatches(),
-            $this->tickets,
-            $this->transaction
+            $draws,
+            $this->tippYears,
+            new BookDrawWinnings($draws, $this->tickets, $this->transaction)
         );
 
         $this->assertBreaks(

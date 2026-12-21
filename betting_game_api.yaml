@@ -1118,10 +1118,12 @@ paths:
         Records the yearly distribution (CQRS command).
 
         Sums all ticket winnings of the tipp year and splits them evenly across the
-        participants - regardless of how many periods anyone paid for. The rounding
-        difference goes onto the first share.
+        participants - regardless of how many periods anyone paid for. A participant who is
+        inactive shares only in the draws of the tickets whose fee is paid or waived. The
+        rounding difference goes onto the first share.
 
-        `409` for as long as the tipp year is not `closed`, or was already distributed.
+        `409` for as long as the tipp year is not `closed`, or was already distributed -
+        also where its status was set back since. A distribution is corrected with `PUT`.
       operationId: distributePayout
       security:
         - bearerAuth: []
@@ -1147,6 +1149,55 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
+    put:
+      tags:
+        - Admin - Tipp Year
+      summary: Correct the yearly distribution (B-29)
+      description: |
+        Puts a booked distribution right (CQRS command).
+
+        `draws` carries the winnings that were wrong, as they should have been recorded.
+        Without any, the shares are worked out again from what has changed since - a fee
+        paid late, a participant's status. Either way they are computed by the rule of the
+        distribution itself; a share cannot be sent.
+
+        Once a tipp year is distributed this is the only way its winnings change. The
+        event history keeps the total and the shares before and after, with the reason.
+
+        `409` when the year has not been distributed, when a draw belongs to another year,
+        and when nothing would change. It is booked as a whole or not at all.
+      operationId: correctPayout
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TippYearIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectPayoutCommand'
+      responses:
+        '202':
+          description: Correction accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '409':
           $ref: '#/components/responses/ConflictError'
         '503':
@@ -2146,9 +2197,48 @@ components:
       properties:
         confirm:
           type: boolean
-          description: Must be true - the distribution cannot be taken back
+          description: Must be true - a distribution can be corrected, not taken back
         note:
           type: string
+
+    CorrectPayoutCommand:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          description: Why it was wrong. Kept in the event history
+        draws:
+          type: array
+          description: |
+            Per draw either `totalAmount` or `winningClasses`, exactly as when recording its
+            winnings. A draw may be listed once.
+          items:
+            type: object
+            required:
+              - drawId
+            properties:
+              drawId:
+                type: integer
+              totalAmount:
+                type: number
+                format: decimal
+              winningClasses:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - winningClass
+                    - amountPerRow
+                  properties:
+                    winningClass:
+                      type: integer
+                      minimum: 1
+                      maximum: 9
+                    amountPerRow:
+                      type: number
+                      format: decimal
 
     # ============================================
     # COMMON

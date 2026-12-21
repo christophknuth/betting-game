@@ -55,9 +55,9 @@ approves it in the roster. The rest of E1 is not implemented.
 | AdminParticipantsView | `/admin/participants` | `GET`/`POST /admin/participants`, `PUT /admin/participants/{id}`, `…/status` | B-21, B-25 |
 | AdminBetRowsView | `/admin/bet-rows` | `PUT /admin/participants/{id}/bet-row` | B-06 |
 | AdminFeesView | `/admin/fees` | `GET /admin/fees`, `PUT /admin/fees/{id}/payment` | B-07 |
-| AdminDrawsView | `/admin/draws` | `POST /admin/draws`, `PUT /admin/draws/{id}`, `PUT /admin/draws/{id}/winnings` | B-08, B-09, B-22 – B-24, B-26 – B-28 |
+| AdminDrawsView | `/admin/draws` | `POST /admin/draws`, `PUT /admin/draws/{id}`, `PUT /admin/draws/{id}/winnings`, in a distributed year `PUT /admin/tipp-years/{id}/payout` | B-08, B-09, B-22 – B-24, B-26 – B-29 |
 | AdminTippYearsView | `/admin/tipp-years` | `GET /admin/tipp-years`, `PUT /admin/tipp-years/{id}/status` | B-10, B-18 |
-| AdminTippYearView | `/admin/tipp-years/{id}` | periods, members, tickets, distribution of one year | B-11 – B-14, B-18 |
+| AdminTippYearView | `/admin/tipp-years/{id}` | periods, members, tickets, distribution of one year and its correction | B-11 – B-14, B-18, B-29 |
 | AdminOperationsView | `/admin/operations` | `GET /commands/{id}`, `GET /admin/audit/…`, `GET/POST /admin/projections…` | OPS-01, OPS-03, OPS-04 |
 
 `/` redirects to `/bet-row`, `/admin` to `/admin/tipp-years`. A catch-all route catches
@@ -277,6 +277,7 @@ api.admin.createBetPeriod(tippYearId, data, key)
 api.admin.addMember(tippYearId, data, key)
 api.admin.submitTicket(tippYearId, data, key)
 api.admin.distributePayout(tippYearId, data, key)
+api.admin.correctPayout(tippYearId, data, key)
 api.admin.getAuditTrail(aggregateType, aggregateId)
 api.admin.getProjections()
 api.admin.rebuildProjection(name)
@@ -662,7 +663,8 @@ implementation:
 | `components/NumberGrid.spec.js` (keyboard) | One number in the tab order rather than forty-nine, the arrows and Home/End move it, the edges stop instead of wrapping, and a locked number stays focusable |
 | `components/SuperzahlPicker.spec.js` | Ten digits, one at a time, a second click on the chosen one lets go — and 0 is a Superzahl like any other, which is where a truthiness check would drop it |
 | `components/DrawRows.spec.js` | B-24: the winning row is highlighted and the losing one is still listed; within a row the numbers that were not drawn are the ones greyed back, and a draw without numbers marks none of them as hits |
-| `components/WinningsEntry.spec.js` | B-23: which of the two shapes leaves the component — a `totalAmount` alone, or only the winning classes that were filled in, never both — plus the running total, `amountPerRow` times the rows of the class, multiplied in cents. B-27: where no row reached a class there are no fields at all, only the button that closes the draw with a total of zero |
+| `components/WinningsEntry.spec.js` | B-23: which of the two shapes leaves the component — a `totalAmount` alone, or only the winning classes that were filled in, never both — plus the running total, `amountPerRow` times the rows of the class, multiplied in cents. B-27: where no row reached a class there are no fields at all, only the button that closes the draw with a total of zero. B-29: in a distributed year nothing leaves without a reason |
+| `components/PayoutCorrection.spec.js` | B-29: no correction without a reason, and a refused one leaves the text where it is |
 | `components/DrawFields.spec.js` | B-08/B-28: the three fields a draw is, shared by entry and correction — what is already entered is shown, the ids are prefixed so two draws can be open at once, and a change is reported rather than written into the draw |
 | `components/ParticipantScope.spec.js` | Who the token is: the slot renders for a claim and for an account E1-01 resolved without one; without a participant the note offers the registration, or reports that one is pending — and the realm diagnosis stays in the console |
 | `components/TippYearStatusSelect.spec.js` | B-18: the chosen status is sent and the year that changed is named — and a refused change puts the dropdown back, which Vue will not do by itself |
@@ -687,6 +689,7 @@ docker run --rm -v "$PWD/frontend:/app" -w /app node:24-alpine sh -c "npm instal
 |---|---|
 | `auth.spec.js` | A real Keycloak login (B-15) including the hand-over without a page in between, the admin area unreachable for participants (B-17), the crossing into the admin layout and back, logout |
 | `participant-views.spec.js` | B-01, B-03, B-05 with real, seeded data for `testuser` |
+| `payout-correction.spec.js` | B-13/B-29: distribute the seeded year, correct a draw's winnings with a reason, see the new share as the participant. Changes the seeded year, so it has to stay last in the alphabet |
 | `admin-fee-payment.spec.js` | B-07 as a real write through the interface, not just a read |
 | `admin-participants.spec.js` | B-21: creating a participant, and that they then turn up in the dropdowns |
 | `admin-tipp-year-setup.spec.js` | B-10/B-14/B-11 through the wizard: a year, four generated quarters that tile it, one member — checked against the read models afterwards, not the wizard's own optimism. Also the checklist on the seeded year |

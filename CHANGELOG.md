@@ -6,6 +6,36 @@ what was changed when, and why.
 
 ---
 
+## A distribution can be corrected, and only corrected (2026-12-22)
+
+**B-29, `PUT /admin/tipp-years/{id}/payout`.** A mistake in the yearly distribution is put
+right with a reason: with the winnings of the draws that were wrong, or with none, where only
+what the shares rest on has changed. The shares are computed again from scratch. The event
+carries total and shares before and after, so the history answers "what was changed, and why"
+in one place.
+
+Three ways around it are closed. Set back to `closed`, a year could be distributed a second
+time, and the second one replaced the first. Winnings of a distributed year could be changed on
+their own — 100.00 became 900.00, and the participant went on seeing a share of 50.00
+underneath. And where that had happened, B-04 showed today's sum of the draws above a share cut
+from another one; it shows what was distributed now. All three ask for the **payout** rather
+than for the status, because the status can be set back.
+
+**Somebody who left shares only in the draws they paid for.** Until now an inactive member got
+the same as everybody else. `PayoutShares` splits each ticket's winnings among those entitled
+to it: whoever still plays, and of the others those whose fee for that ticket is paid or
+waived. Where everybody still plays the result is the even split it always was, to the cent.
+The interim figure in B-04 follows the same rule.
+
+**A log with two distributions of one year broke the rebuild.** The projector wrote the payout
+with a plain `INSERT`. It is an upsert now, as on the write path — a correction needs that, and
+so does every database in which the second distribution already happened.
+
+The E2E specs for the bet row failed on every second run against the same stack: they asked
+which year *this* run had seeded, while the rows of the first one still applied.
+
+---
+
 ## A ticket plays the draw days it was handed in for (2026-12-22)
 
 The draw days decided what a ticket cost, and after that nothing asked for them again. Which

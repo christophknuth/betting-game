@@ -250,6 +250,7 @@
         :winning-classes="draw.ticket.winningClasses ?? []"
         :status="draw.status"
         :pending="winningsCmds[draw.drawId]?.pending ?? false"
+        :reason-required="distributed"
         @submit="payload => recordWinnings(draw.drawId, payload)"
       />
 
@@ -284,6 +285,11 @@ const editing = reactive({})
 
 const tippYears = computed(() => years.data?.tippYears ?? [])
 const drawList = computed(() => draws.data?.draws ?? [])
+
+// B-29: from here on winnings change only together with the shares cut from them
+const distributed = computed(() =>
+  tippYears.value.find(year => year.tippYearId === tippYearId.value)?.status === 'distributed'
+)
 
 const newDraw = reactive({ drawDate: '', numbers: [], superzahl: null })
 
@@ -382,10 +388,15 @@ async function recordDraw() {
  * B-23 allows - a total, or the amounts per class. It is passed on unchanged:
  * deciding here which of them applies would be the same rule in a second
  * place, and the API would still have the last word.
+ *
+ * In a distributed year it comes with a reason, and the same figures go out as
+ * a correction of the distribution instead (B-29).
  */
-async function recordWinnings(drawId, payload) {
-  const accepted = await commandFor(drawId).run(
-    key => api.admin.recordDrawWinnings(drawId, payload, key)
+async function recordWinnings(drawId, { reason, ...winnings }) {
+  const accepted = await commandFor(drawId).run(key =>
+    distributed.value
+      ? api.admin.correctPayout(tippYearId.value, { reason, draws: [{ drawId, ...winnings }] }, key)
+      : api.admin.recordDrawWinnings(drawId, winnings, key)
   )
 
   if (accepted) {

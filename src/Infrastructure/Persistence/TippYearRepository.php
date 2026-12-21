@@ -6,6 +6,7 @@ namespace BettingGame\Infrastructure\Persistence;
 
 use BettingGame\Support\Row;
 use BettingGame\Domain\Event\MemberAdded;
+use BettingGame\Domain\Event\PayoutCorrected;
 use BettingGame\Domain\Event\PayoutDistributed;
 use BettingGame\Domain\Model\TippYear;
 use BettingGame\Domain\Repository\TippYearRepositoryInterface;
@@ -58,7 +59,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                     $this->projectMembership($event);
                 }
 
-                if ($event instanceof PayoutDistributed) {
+                if ($event instanceof PayoutDistributed || $event instanceof PayoutCorrected) {
                     $this->projectPayout($event);
                 }
             }
@@ -209,6 +210,70 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
         return $this->db->fetchOne('SELECT * FROM payout WHERE tipp_year_id = ?', [$tippYearId]);
     }
 
+    /** @return list<array{participant_id: int, amount: float}> */
+    public function payoutSharesOf(int $tippYearId): array
+    {
+        $rows = $this->db->fetchAll(
+            '
+            SELECT s.participant_id, s.amount
+            FROM payout_share s
+            JOIN payout p ON p.payout_id = s.payout_id
+            WHERE p.tipp_year_id = ?
+            ORDER BY s.participant_id
+            ',
+            [$tippYearId]
+        );
+
+        return array_map(
+            static fn (array $row): array => [
+                'participant_id' => Row::int($row, 'participant_id'),
+                'amount' => Row::float($row, 'amount'),
+            ],
+            $rows
+        );
+    }
+
+    /** @return list<array{participantId: int, active: bool, settledTicketIds: list<int>}> */
+    public function payoutMembers(int $tippYearId): array
+    {
+        $settled = [];
+        $fees = $this->db->fetchAll(
+            "
+            SELECT f.participant_id, f.ticket_id
+            FROM fee f
+            JOIN ticket t ON t.ticket_id = f.ticket_id
+            WHERE t.tipp_year_id = ? AND f.payment_status <> 'open'
+            ORDER BY f.ticket_id
+            ",
+            [$tippYearId]
+        );
+        foreach ($fees as $fee) {
+            $settled[Row::int($fee, 'participant_id')][] = Row::int($fee, 'ticket_id');
+        }
+
+        // Always in this order: the first one carries the rounding difference,
+        // and that must not wander from one member to another.
+        $members = $this->db->fetchAll(
+            "
+            SELECT m.participant_id, p.status = 'active' AS is_active
+            FROM membership m
+            JOIN participant p ON p.participant_id = m.participant_id
+            WHERE m.tipp_year_id = ? AND m.status = 'active'
+            ORDER BY m.participant_id
+            ",
+            [$tippYearId]
+        );
+
+        return array_map(
+            static fn (array $row): array => [
+                'participantId' => Row::int($row, 'participant_id'),
+                'active' => Row::bool($row, 'is_active'),
+                'settledTicketIds' => $settled[Row::int($row, 'participant_id')] ?? [],
+            ],
+            $members
+        );
+    }
+
     private function writeProjection(TippYear $tippYear, int $version, bool $exists): void
     {
         if ($exists) {
@@ -279,7 +344,11 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
         );
     }
 
-    private function projectPayout(PayoutDistributed $event): void
+    /**
+     * An upsert, because a correction (B-29) writes the same rows again. When
+     * the money was first distributed stays as it was.
+     */
+    private function projectPayout(PayoutDistributed|PayoutCorrected $event): void
     {
         $payload = $event->toArray();
         $tippYearId = Row::string($payload, 'tipp_year_id');
