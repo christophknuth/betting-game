@@ -65,7 +65,8 @@ abstract class HttpTestCase extends ApplicationTestCase
                 $this->getPayoutShare()
             ),
             'BettingGame\Presentation\Controller\TippYearController' => new TippYearController(
-                $this->getDraws()
+                $this->getDraws(),
+                $this->tippYears
             ),
             'BettingGame\Presentation\Controller\AdminBetRowController' => new AdminBetRowController(
                 $this->assignBetRow()

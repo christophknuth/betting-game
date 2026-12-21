@@ -347,6 +347,10 @@ paths:
       description: |
         The tipp year's draws with the winnings the **whole** ticket achieved - not one's
         own share. That only comes into being with the yearly distribution.
+
+        Open to the members of that tipp year, past ones included, and to the
+        administrator. Everybody else gets `403`, whether the year exists or not: the
+        answer names every member and the numbers they play.
       operationId: getDraws
       security:
         - bearerAuth: []
@@ -383,6 +387,8 @@ paths:
                     description: Sum over all evaluated draws of the year
         '401':
           $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
         '404':
           $ref: '#/components/responses/NotFoundError'
         '503':
