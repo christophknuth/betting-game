@@ -40,7 +40,8 @@ final class RecordDrawWinningsHandler
 {
     public function __construct(
         private DrawRepositoryInterface $draws,
-        private TicketRepositoryInterface $tickets
+        private TicketRepositoryInterface $tickets,
+        private Transaction $transaction
     ) {
     }
 
@@ -94,14 +95,21 @@ final class RecordDrawWinningsHandler
         );
 
         $draw->recordWinnings($ticket->id(), $winnings->total(), $this->classSummary($winnings));
-        $this->draws->save($draw);
 
-        // Winnings may be recorded again to correct them, and this run works
-        // the covering ticket out afresh - where two tickets overlap it can be
-        // another one than last time. Its rows are not the rows written before,
-        // so recomputing would leave those behind rather than replace them.
-        $this->draws->clearRowMatches($draw->id());
-        $this->draws->saveRowMatches($draw->id(), $matches);
+        // The total and its attribution to the rows are one booking. The rows
+        // are cleared before they are written again, so a failure in between
+        // would otherwise leave an evaluated draw without a single hit.
+        $this->transaction->run(function () use ($draw, $matches): void {
+            $this->draws->save($draw);
+
+            // Winnings may be recorded again to correct them, and this run
+            // works the covering ticket out afresh - where two tickets overlap
+            // it can be another one than last time. Its rows are not the rows
+            // written before, so recomputing would leave those behind rather
+            // than replace them.
+            $this->draws->clearRowMatches($draw->id());
+            $this->draws->saveRowMatches($draw->id(), $matches);
+        });
 
         return CommandResult::accepted(
             $draw->id(),

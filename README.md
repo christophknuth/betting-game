@@ -119,7 +119,7 @@ A rejected unique key is a business rule saying no — not a database error.
 | `GET /participants/{id}/memberships` | B-02 own memberships |
 | `GET /participants/{id}/fees` | B-03 own fees |
 | `GET /participants/{id}/payout-share` | B-04 own share of the yearly distribution |
-| `GET /tipp-years/{id}/draws` | B-05 the ticket's winnings per draw |
+| `GET /tipp-years/{id}/draws` | B-05 the ticket's winnings per draw — members of that year and the admin only |
 
 Identity comes from the token, never from the path. `Authorization::requireSelf()` rejects
 someone else's `participantId` with `403` — for an admin too, who has their own endpoints
@@ -335,9 +335,9 @@ the full stack.
 | Suite | Scope | Prerequisite |
 |---|---|---|
 | `tests/Unit` | 26 files, 271 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 24 files, 258 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Integration` | 26 files, 270 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-529 test methods, which PHPUnit reports as **559 tests** — a data provider counts each of its
+541 test methods, which PHPUnit reports as **571 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite
@@ -346,7 +346,7 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 
 - **PHPStan level 10** on `src`, clean (`phpstan.neon`, `treatPhpDocTypesAsCertain: false`)
 - **PSR-12**, `declare(strict_types=1);` in every file
-- 186 files under `src/`, one class per file
+- 188 files under `src/`, one class per file
 
 ## Dependencies
 

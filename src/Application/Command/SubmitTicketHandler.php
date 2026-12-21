@@ -33,7 +33,8 @@ final class SubmitTicketHandler
         private TicketRepositoryInterface $tickets,
         private TippYearRepositoryInterface $tippYears,
         private BetRowRepositoryInterface $betRows,
-        private FeeRepositoryInterface $fees
+        private FeeRepositoryInterface $fees,
+        private Transaction $transaction
     ) {
     }
 
@@ -91,8 +92,31 @@ final class SubmitTicketHandler
             $tippYear->processingFees()->forPeriod($periodStart, $periodEnd)
         );
 
-        $this->tickets->save($ticket);
+        // The ticket and its fees are one fact: what the syndicate paid and who
+        // owes it. Committed separately, a failure between two fees left a
+        // ticket that was only partly billed - and it could not be handed in
+        // again either, because uk_year_period already had its period.
+        $this->transaction->run(function () use ($ticket, $periodEnd): void {
+            $this->tickets->save($ticket);
+            $this->chargeFees($ticket, $periodEnd);
+        });
 
+        return CommandResult::accepted(
+            $ticket->id(),
+            // The caller sent a day and a Laufzeit - the period and the number
+            // of draws are what the API made of them, so the answer names them.
+            sprintf(
+                'Ticket submitted with %d rows over %d draws until %s, %.2f total',
+                $ticket->rowCount(),
+                $ticket->drawCount(),
+                $periodEnd->format('Y-m-d'),
+                $ticket->totalCost()
+            )
+        );
+    }
+
+    private function chargeFees(Ticket $ticket, DateTimeImmutable $dueDate): void
+    {
         // The fee is due while the ticket runs, so the end of its period is the
         // last sensible due date.
         //
@@ -107,21 +131,8 @@ final class SubmitTicketHandler
                 $participantId,
                 $ticket->id(),
                 $shares[$index],
-                $periodEnd
+                $dueDate
             ));
         }
-
-        return CommandResult::accepted(
-            $ticket->id(),
-            // The caller sent a day and a Laufzeit - the period and the number
-            // of draws are what the API made of them, so the answer names them.
-            sprintf(
-                'Ticket submitted with %d rows over %d draws until %s, %.2f total',
-                $ticket->rowCount(),
-                $ticket->drawCount(),
-                $periodEnd->format('Y-m-d'),
-                $ticket->totalCost()
-            )
-        );
     }
 }

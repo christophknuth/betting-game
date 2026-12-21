@@ -18,7 +18,8 @@ final class RecordDrawHandler
     public function __construct(
         private DrawRepositoryInterface $draws,
         private TippYearRepositoryInterface $tippYears,
-        private EvaluateDrawRows $evaluateRows
+        private EvaluateDrawRows $evaluateRows,
+        private Transaction $transaction
     ) {
     }
 
@@ -48,11 +49,17 @@ final class RecordDrawHandler
             new Superzahl($command->superzahl)
         );
 
-        // uk_draw_date rejects a duplicate date as a DuplicateEntryException
-        $this->draws->save($draw);
+        $evaluation = $this->transaction->run(function () use ($draw): string {
+            // uk_draw_date rejects a duplicate date as a DuplicateEntryException
+            $this->draws->save($draw);
 
-        // B-22: the hits per row are known the moment the numbers are, so they
-        // are worked out here rather than waiting for the winnings.
-        return CommandResult::accepted($draw->id(), 'Draw recorded, ' . $this->evaluateRows->of($draw));
+            // B-22: the hits per row are known the moment the numbers are, so
+            // they are worked out here rather than waiting for the winnings.
+            // In the same transaction: a draw that kept its numbers but lost
+            // its hits could not be recorded again, its date being taken.
+            return $this->evaluateRows->of($draw);
+        });
+
+        return CommandResult::accepted($draw->id(), 'Draw recorded, ' . $evaluation);
     }
 }
