@@ -151,13 +151,15 @@ final class TippYearTest extends TestCase
         $year->changeStatusTo(new TippYearStatus(TippYearStatus::PLANNED));
     }
 
-    public function testAYearReopenedAfterAPrematureDistributionCanBeDistributedAgain(): void
+    public function testAYearSetToDistributedByMistakeCanStillBeDistributed(): void
     {
         $year = $this->closedYear();
         $year->changeStatusTo(new TippYearStatus(TippYearStatus::DISTRIBUTED));
 
-        // Set back to closed, the distribution becomes bookable again - which
-        // is what makes an accidental jump to `distributed` recoverable.
+        // Nothing was distributed yet, only the status said so. Set back to
+        // closed, the distribution becomes bookable - which is what makes an
+        // accidental jump to `distributed` recoverable. A year that really was
+        // distributed is refused by the handler, see PayoutTest.
         $year->changeStatusTo(new TippYearStatus(TippYearStatus::CLOSED));
         $year->releaseEvents();
 

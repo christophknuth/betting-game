@@ -249,6 +249,7 @@ final class Container
             // Command handlers - autowired from the repository interfaces above
             Command\AddMemberHandler::class => \DI\autowire(),
             Command\AssignBetRowHandler::class => \DI\autowire(),
+            Command\BookDrawWinnings::class => \DI\autowire(),
             Command\ChangeParticipantStatusHandler::class => \DI\autowire(),
             Command\ChangeTippYearStatusHandler::class => \DI\autowire(),
             Command\CreateBetPeriodHandler::class => \DI\autowire(),
@@ -258,6 +259,7 @@ final class Container
             Command\EvaluateDrawRows::class => \DI\autowire(),
             Command\RecordDrawHandler::class => \DI\autowire(),
             Command\CorrectDrawHandler::class => \DI\autowire(),
+            Command\CorrectPayoutHandler::class => \DI\autowire(),
             Command\RecordDrawWinningsHandler::class => \DI\autowire(),
             Command\RecordFeePaymentHandler::class => \DI\autowire(),
             Command\RegisterParticipantHandler::class => \DI\autowire(),

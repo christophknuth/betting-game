@@ -1,4 +1,22 @@
 <template>
+  <!-- B-29: das Jahr ist ausgeschüttet, jede Änderung hier ändert auch Anteile -->
+  <div
+    v-if="reasonRequired && (achieved.length || !evaluated)"
+    class="field"
+  >
+    <label :for="`reason-${drawId}`">Begründung der Korrektur</label>
+    <textarea
+      :id="`reason-${drawId}`"
+      v-model="reason"
+      rows="2"
+      required
+    />
+    <span class="hint">
+      Dieses Tippjahr ist ausgeschüttet. Mit dem Gewinn werden auch die Anteile aller
+      Teilnehmer neu berechnet.
+    </span>
+  </div>
+
   <!--
     Ohne erreichte Gewinnklasse gibt es nichts einzutragen: ein Gewinn ohne
     Klasse kann es nicht geben. Statt der Felder steht hier der eine Schritt,
@@ -24,7 +42,7 @@
       v-else
       class="btn-secondary"
       type="button"
-      :disabled="pending"
+      :disabled="pending || !explained"
       @click="closeWithoutWinnings"
     >
       {{ pending ? 'Wird gesendet …' : 'Ohne Gewinn abschließen' }}
@@ -113,7 +131,7 @@
 
     <button
       class="btn-primary"
-      :disabled="pending || !filled"
+      :disabled="pending || !filled || !explained"
       type="submit"
     >
       {{ pending ? 'Wird gesendet …' : 'Gewinn eintragen' }}
@@ -162,12 +180,21 @@ const props = defineProps({
   /** The draw's status - `evaluated` means its winnings are already booked. */
   status: { type: String, default: 'drawn' },
 
-  pending: { type: Boolean, default: false }
+  pending: { type: Boolean, default: false },
+
+  /**
+   * The year has been distributed (B-29): winnings change only together with
+   * the shares, and only for a reason. It is sent along as `reason`.
+   */
+  reasonRequired: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['submit'])
 
 const mode = ref('total')
+
+const reason = ref('')
+const explained = computed(() => !props.reasonRequired || reason.value.trim() !== '')
 
 const achieved = computed(() =>
   props.winningClasses.filter(entry => entry.rowCount > 0)
@@ -222,16 +249,19 @@ const sum = computed(() =>
 const filled = computed(() => (mode.value === 'total' ? total.value !== null : entered.value.length > 0))
 
 function submit() {
-  if (!filled.value) {
+  if (!filled.value || !explained.value) {
     return
   }
 
-  emit(
-    'submit',
+  send(
     mode.value === 'total'
       ? { totalAmount: total.value }
       : { winningClasses: entered.value }
   )
+}
+
+function send(winnings) {
+  emit('submit', props.reasonRequired ? { reason: reason.value.trim(), ...winnings } : winnings)
 }
 
 /**
@@ -243,7 +273,7 @@ function submit() {
  * decision without the number behind it.
  */
 function closeWithoutWinnings() {
-  emit('submit', { totalAmount: 0 })
+  send({ totalAmount: 0 })
 }
 </script>
 

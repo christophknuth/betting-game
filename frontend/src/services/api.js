@@ -241,6 +241,15 @@ export default {
       return client.post(`/admin/tipp-years/${tippYearId}/payout`, data, command(idempotencyKey))
     },
 
+    /**
+     * B-29: `{ reason, draws? }`. Each draw carries its id and the same
+     * winnings recordDrawWinnings takes; without any, only the shares are
+     * worked out again.
+     */
+    correctPayout(tippYearId, data, idempotencyKey) {
+      return client.put(`/admin/tipp-years/${tippYearId}/payout`, data, command(idempotencyKey))
+    },
+
     // --- Operations (OPS-03, OPS-04) ---
 
     getAuditTrail(aggregateType, aggregateId) {

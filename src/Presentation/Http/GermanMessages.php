@@ -126,6 +126,19 @@ final class GermanMessages
             => 'Diese Gebühr steht auf „%s" und lässt sich nicht wieder öffnen',
         'Only a closed tipp year can be distributed'
             => 'Ausgeschüttet wird nur aus einem abgeschlossenen Tippjahr',
+        'This tipp year has been distributed, its winnings change only by correcting the distribution'
+            => 'Dieses Tippjahr ist ausgeschüttet – seine Gewinne ändern sich nur noch über eine '
+                . 'Korrektur der Ausschüttung',
+        'This tipp year has not been distributed yet' => 'Dieses Tippjahr ist noch nicht ausgeschüttet',
+        'A correction of the distribution needs a reason'
+            => 'Eine Korrektur der Ausschüttung braucht eine Begründung',
+        'The corrected distribution is identical to the current one'
+            => 'Die Neuberechnung ergibt dieselbe Ausschüttung wie bisher',
+        'Nobody is entitled to the winnings of ticket %d'
+            => 'Am Gewinn von Tippschein %d ist niemand beteiligt – alle Teilnehmer sind inaktiv, '
+                . 'und keiner von ihnen hat ihn bezahlt',
+        'Draw %d is listed twice' => 'Die Ziehung %d ist doppelt angegeben',
+        'Draw %d does not belong to tipp year %d' => 'Die Ziehung %d gehört nicht zum Tippjahr %d',
         'This tipp year has already been distributed' => 'Dieses Tippjahr ist bereits ausgeschüttet',
         'This tipp year has no members to distribute to'
             => 'Dieses Tippjahr hat keine Teilnehmer, an die ausgeschüttet werden könnte',
@@ -193,6 +206,8 @@ final class GermanMessages
         'A command was rejected without an idempotency key'
             => 'Ein Kommando wurde ohne Idempotenzschlüssel abgelehnt',
         'commandId must be a UUID' => 'Die commandId muss eine UUID sein',
+        'draws must be an array' => 'draws muss eine Liste sein',
+        'Each draw must be an object' => 'Jede Ziehung muss ein Objekt sein',
         'winningClasses must be an array' => 'winningClasses muss eine Liste sein',
         'Each winning class must be an object' => 'Jede Gewinnklasse muss ein Objekt sein',
         'Allowed: %s' => 'Erlaubt: %s',

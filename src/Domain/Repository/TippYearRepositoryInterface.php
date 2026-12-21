@@ -66,4 +66,20 @@ interface TippYearRepositoryInterface
 
     /** @return array<string, mixed>|null */
     public function findPayout(int $tippYearId): ?array;
+
+    /**
+     * B-29: every share of the booked distribution, in the members' order.
+     *
+     * @return list<array{participant_id: int, amount: float}>
+     */
+    public function payoutSharesOf(int $tippYearId): array;
+
+    /**
+     * B-13: what PayoutShares has to know about each member - whether they
+     * still play, and for which tickets of the year their fee is settled, paid
+     * or waived.
+     *
+     * @return list<array{participantId: int, active: bool, settledTicketIds: list<int>}>
+     */
+    public function payoutMembers(int $tippYearId): array;
 }

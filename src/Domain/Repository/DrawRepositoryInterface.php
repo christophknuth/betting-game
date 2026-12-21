@@ -33,6 +33,14 @@ interface DrawRepositoryInterface
     public function totalWinnings(int $tippYearId): float;
 
     /**
+     * B-13: the same sum by the ticket that won it - who shares in it depends
+     * on who paid for that ticket.
+     *
+     * @return array<int, float> ticket id => amount
+     */
+    public function winningsPerTicket(int $tippYearId): array;
+
+    /**
      * B-09: the per-row evaluation of a draw.
      *
      * @param list<array{ticketRowId: int, matchedNumbers: int, superzahlMatched: bool,

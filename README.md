@@ -35,7 +35,8 @@ Machine-readable: [betting_game_api.yaml](betting_game_api.yaml) (OpenAPI 3.0.3,
   rows. Its cost is the rows plus a **Bearbeitungsentgelt** charged once per Spielauftrag,
   and it creates one **fee** (`Fee`) per participant.
 - **Draws** (`Draw`) produce winnings for the ticket as a whole; they are collected over the
-  year and distributed **evenly across all participants** at the end of it.
+  year and distributed **evenly across all participants** at the end of it. Somebody who
+  became inactive shares only in the draws they paid for.
 
 ## Architecture
 
@@ -109,7 +110,7 @@ A rejected unique key is a business rule saying no — not a database error.
 
 ## Endpoints
 
-30 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
+31 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
 
 ### Participant — read only
 
@@ -157,6 +158,7 @@ that subject, so no attribute has to be set in the realm by hand.
 | `POST /admin/tipp-years/{id}/members` | B-11 add participants |
 | `POST /admin/tipp-years/{id}/tickets` | B-12 submit the ticket |
 | `POST /admin/tipp-years/{id}/payout` | B-13 record the yearly distribution |
+| `PUT /admin/tipp-years/{id}/payout` | B-29 correct it, with a reason and where needed the draws whose winnings were wrong |
 
 ### Operations
 
@@ -334,10 +336,10 @@ the full stack.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 26 files, 277 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 27 files, 278 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 27 files, 283 test methods — domain logic, value objects, JWT, HTTP helpers | none |
+| `tests/Integration` | 28 files, 298 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-555 test methods, which PHPUnit reports as **589 tests** — a data provider counts each of its
+581 test methods, which PHPUnit reports as **615 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite
@@ -346,7 +348,7 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 
 - **PHPStan level 10** on `src`, clean (`phpstan.neon`, `treatPhpDocTypesAsCertain: false`)
 - **PSR-12**, `declare(strict_types=1);` in every file
-- 188 files under `src/`, one class per file
+- 194 files under `src/`, one class per file
 
 ## Dependencies
 

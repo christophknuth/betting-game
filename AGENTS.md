@@ -24,7 +24,8 @@ PHP 8.4, no framework, onion architecture with event sourcing and CQRS.
   **Bearbeitungsentgelt** charged once for the Spielauftrag, at a rate the tipp year's
   price list sets by the ticket's length. It creates one **fee** (`Fee`) per participant.
 - **Draws** (`Draw`) produce winnings for the ticket as a whole; they are collected over the
-  year and distributed **evenly across all participants** at the end of it.
+  year and distributed **evenly across all participants** at the end of it. Somebody who
+  became inactive shares only in the draws they paid for (`PayoutShares`).
 
 **Expansion stage: base, plus E1-01.** Participants only read, the administrator writes
 everything — with one exception: **self-registration** (`POST /registrations`) creates a
@@ -171,18 +172,18 @@ A rejected unique key is a business rule saying no — not a database error.
 ## 4. Directory structure
 
 ```
-src/                              188 files, one class per file
+src/                              194 files, one class per file
 ├── Domain/                       THE CORE — no outward dependencies
 │   ├── Model/                    aggregates: TippYear, BetPeriod, BetRow, Ticket,
 │   │                             Draw, Fee, Participant + the RecordsEvents trait
 │   ├── ValueObject/              LottoNumbers, Superzahl, DateRange, EvenSplit, DrawSchedule,
 │   │                             WinningClass, TippYearStatus, ParticipantStatus, DisplayName, …
-│   ├── Event/                    DomainEvent + 17 concrete events
+│   ├── Event/                    DomainEvent + 18 concrete events
 │   ├── Repository/               repository interfaces + RecordedEvent
 │   ├── Service/                  WinningsDistribution (used by the handler AND the projector)
 │   └── Exception/                the exception hierarchy under DomainException
 ├── Application/
-│   ├── Command/                  14 commands + handlers, CommandResult, Transaction
+│   ├── Command/                  16 commands + handlers, CommandResult, Transaction
 │   ├── Query/                    12 queries + handlers, QueryResult
 │   └── Projection/               ProjectionManager, Projector, ProjectionStatus
 ├── Infrastructure/
@@ -359,12 +360,12 @@ class belongs to. No comments that restate the signature.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 26 files, 277 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
-| `tests/Integration` | 27 files, 278 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 27 files, 283 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
+| `tests/Integration` | 28 files, 298 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-555 test methods in total — **PHPUnit reports 589 tests**, because a data provider counts
+581 test methods in total — **PHPUnit reports 615 tests**, because a data provider counts
 each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 589 from the run
+`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 615 from the run
 itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
 are not counted as files here.
 
@@ -453,6 +454,10 @@ tables, a route without the `command` flag, a controller method with
   query behind B-05 and the `DrawProjector`. It lives in `TicketRepository`: `playsOn()`
   says which tickets take part (period *and* draw day), `COVERING_TICKET_ORDER` which of
   several wins. Never write the condition out again.
+- **"Distributed" is a payout, not a status.** B-18 can set the status back or set it
+  without anything having been distributed. Whoever needs to know whether money was shared
+  out asks `findPayout()`. From then on the year's winnings change only through
+  `CorrectPayoutHandler` (B-29), together with the shares.
 - **A rebuild reaches downwards.** Read models hang together through `ON DELETE CASCADE`
   (emptying `participant` empties `membership`, `bet_row`, `fee`). A rebuild rebuilds the
   dependent projections along with it.

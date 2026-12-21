@@ -6,6 +6,7 @@ namespace BettingGame\Tests\Integration\Application;
 
 use BettingGame\Application\Command\AddMemberCommand;
 use BettingGame\Application\Command\AssignBetRowCommand;
+use BettingGame\Application\Command\CorrectPayoutCommand;
 use BettingGame\Application\Command\CreateBetPeriodCommand;
 use BettingGame\Application\Command\CreateTippYearCommand;
 use BettingGame\Application\Command\DistributePayoutCommand;
@@ -149,6 +150,14 @@ final class ProjectionRebuildTest extends ApplicationTestCase
 
         $this->closeTippYear($tippYearId);
         $this->distributePayout()->handle(new DistributePayoutCommand($tippYearId, true, null, 'admin'));
+
+        // B-29: the payout rows are written a second time, and a draw's with them
+        $this->correctPayout()->handle(new CorrectPayoutCommand(
+            $tippYearId,
+            'read off the wrong line',
+            [new RecordDrawWinningsCommand($drawn->resourceId, 200.01)],
+            'admin'
+        ));
     }
 
     /**

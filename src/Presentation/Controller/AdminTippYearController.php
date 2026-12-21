@@ -8,12 +8,15 @@ use BettingGame\Application\Command\AddMemberCommand;
 use BettingGame\Application\Command\AddMemberHandler;
 use BettingGame\Application\Command\ChangeTippYearStatusCommand;
 use BettingGame\Application\Command\ChangeTippYearStatusHandler;
+use BettingGame\Application\Command\CorrectPayoutCommand;
+use BettingGame\Application\Command\CorrectPayoutHandler;
 use BettingGame\Application\Command\CreateBetPeriodCommand;
 use BettingGame\Application\Command\CreateBetPeriodHandler;
 use BettingGame\Application\Command\CreateTippYearCommand;
 use BettingGame\Application\Command\CreateTippYearHandler;
 use BettingGame\Application\Command\DistributePayoutCommand;
 use BettingGame\Application\Command\DistributePayoutHandler;
+use BettingGame\Application\Command\RecordDrawWinningsCommand;
 use BettingGame\Application\Command\SubmitTicketCommand;
 use BettingGame\Application\Command\SubmitTicketHandler;
 use BettingGame\Application\Query\GetBetPeriodsHandler;
@@ -22,12 +25,14 @@ use BettingGame\Application\Query\GetTippYearsHandler;
 use BettingGame\Application\Query\GetTippYearsQuery;
 use BettingGame\Presentation\Http\Authorization;
 use BettingGame\Presentation\Http\Input;
+use BettingGame\Presentation\Http\InvalidInputException;
 use BettingGame\Presentation\Http\JsonResponse;
 use BettingGame\Presentation\Http\Request;
+use BettingGame\Presentation\Http\WinningsInput;
 
 /**
  * The tipp year and everything the administrator sets up around it:
- * B-10, B-14, B-11, B-12, B-13 and B-18.
+ * B-10, B-14, B-11, B-12, B-13, B-18 and B-29.
  */
 final class AdminTippYearController
 {
@@ -37,6 +42,7 @@ final class AdminTippYearController
         private AddMemberHandler $addMember,
         private SubmitTicketHandler $submitTicket,
         private DistributePayoutHandler $distributePayout,
+        private CorrectPayoutHandler $correctPayout,
         private ChangeTippYearStatusHandler $changeTippYearStatus,
         private GetTippYearsHandler $tippYears,
         private GetBetPeriodsHandler $betPeriods
@@ -179,6 +185,59 @@ final class AdminTippYearController
                 $this->bookedBy($request)
             ))->toArray()
         );
+    }
+
+    /**
+     * B-29
+     *
+     * @param array<string, string> $params
+     */
+    public function correctPayout(Request $request, array $params): JsonResponse
+    {
+        $body = $request->jsonBody();
+
+        return JsonResponse::accepted(
+            $this->correctPayout->handle(new CorrectPayoutCommand(
+                Input::pathInt($params, 'tippYearId'),
+                Input::string($body, 'reason'),
+                $this->correctedDraws($body),
+                $this->bookedBy($request)
+            ))->toArray()
+        );
+    }
+
+    /**
+     * The draws whose winnings were wrong, each in the shape B-09 takes.
+     *
+     * None at all is a request of its own: work the shares out again.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return list<RecordDrawWinningsCommand>
+     */
+    private function correctedDraws(array $body): array
+    {
+        $raw = $body['draws'] ?? [];
+
+        if (!is_array($raw)) {
+            throw new InvalidInputException('draws must be an array');
+        }
+
+        $draws = [];
+        foreach ($raw as $entry) {
+            if (!is_array($entry)) {
+                throw new InvalidInputException('Each draw must be an object');
+            }
+
+            /** @var array<string, mixed> $entry */
+            $draws[] = new RecordDrawWinningsCommand(
+                Input::int($entry, 'drawId'),
+                Input::optionalFloat($entry, 'totalAmount'),
+                WinningsInput::classes($entry)
+            );
+        }
+
+        return $draws;
     }
 
     /**

@@ -18,6 +18,7 @@ use BettingGame\Domain\Event\ParticipantApproved;
 use BettingGame\Domain\Event\ParticipantCreated;
 use BettingGame\Domain\Event\ParticipantRenamed;
 use BettingGame\Domain\Event\ParticipantStatusChanged;
+use BettingGame\Domain\Event\PayoutCorrected;
 use BettingGame\Domain\Event\PayoutDistributed;
 use BettingGame\Domain\Event\TicketSubmitted;
 use BettingGame\Domain\Event\TippYearCreated;
@@ -386,6 +387,22 @@ final class PdoEventStore implements EventStoreInterface
                 Row::int($eventData, 'participant_count'),
                 Row::float($eventData, 'share_per_participant'),
                 self::objectList($eventData, 'shares'),
+                Row::nullableString($eventData, 'booked_by'),
+                $domainEventId,
+                $occurredAt,
+                $causationId,
+                $correlationId
+            ),
+            'tipp_year.payout_corrected' => new PayoutCorrected(
+                Row::string($eventData, 'tipp_year_id'),
+                Row::float($eventData, 'total_winnings'),
+                Row::int($eventData, 'participant_count'),
+                Row::float($eventData, 'share_per_participant'),
+                self::objectList($eventData, 'shares'),
+                Row::float($eventData, 'previous_total_winnings'),
+                self::objectList($eventData, 'previous_shares'),
+                self::intList($eventData, 'draw_ids'),
+                Row::string($eventData, 'reason'),
                 Row::nullableString($eventData, 'booked_by'),
                 $domainEventId,
                 $occurredAt,
