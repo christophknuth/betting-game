@@ -449,9 +449,10 @@ lists tipp years. The admin views choose from `GET /admin/tipp-years` and
 lists a participant's bet periods, so the field could only ever be filled by guessing, and
 the view now shows what B-01 actually asks for: the row of the period running today. Looking
 at an earlier period needs a participant-facing list of periods first — a story, not a
-layout decision. Two E2E tests cover the consequence: the seed takes the first free calendar
-year, so exactly one of "sees the six numbers" and "says that no period is running" applies
-on any given run.
+layout decision. Two E2E tests cover the consequence: exactly one of "sees the six numbers"
+and "says that no period is running" applies on any given run. Which one depends on whether
+any seeded year covers today - the seed takes the first free calendar year, but the rows of
+an earlier run on the same stack still count.
 
 ### A write does not lose the reader's place
 
