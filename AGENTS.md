@@ -377,6 +377,19 @@ are not counted as files here.
   handler → repository against the real database.
 - `tests/Support/SigningKey.php` creates tokens for the auth tests — no real Keycloak needed.
 
+### Fixing a bug: the test comes first
+
+In this order, for the backend and the frontend alike:
+
+1. **Write the test that reproduces the fault**, before touching the code that causes it.
+2. **Run it and see it fail** — because of the fault, not because of a typo or a class that
+   does not exist yet. A test nobody has seen red proves nothing about the bug.
+3. **Write the fix.**
+4. **Run the test again and see it pass**, then the whole suite.
+
+Say in the report what the first run failed with. If a fault cannot be reproduced in a test,
+say that instead of skipping the step.
+
 ---
 
 ## 8. Adding a new feature
