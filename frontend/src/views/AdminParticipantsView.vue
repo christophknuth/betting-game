@@ -24,8 +24,8 @@
             minlength="2"
             maxlength="50"
             placeholder="Erika Mustermann"
+            aria-describedby="displayName-hint"
           >
-          <span class="hint">2 bis 50 Zeichen</span>
         </div>
 
         <button
@@ -36,6 +36,12 @@
           {{ command.pending ? 'Wird gesendet …' : 'Anlegen' }}
         </button>
       </div>
+      <p
+        id="displayName-hint"
+        class="hint"
+      >
+        2 bis 50 Zeichen
+      </p>
 
       <p class="state note">
         Damit jemand seine eigenen Daten sieht, muss die hier vergebene ID im Keycloak-Realm

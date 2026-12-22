@@ -137,13 +137,19 @@ final class DrawRepositoryTest extends IntegrationTestCase
         self::assertSame(Draw::EVALUATED, $reloaded->status());
     }
 
-    public function testDrawsWithoutWinningsStillShowUp(): void
+    public function testDrawsWithoutWinningsStillShowUpNewestFirst(): void
     {
-        $this->givenDraw(1, '2026-01-07');
+        // Entered later is not drawn later: what was missed gets filled in
+        $this->givenDraw(1, '2026-01-24');
+        $this->givenDraw(2, '2026-01-07');
+        $this->givenDraw(3, '2026-01-10');
 
         $rows = $this->repository->findWithWinnings(1);
 
-        self::assertCount(1, $rows);
+        self::assertSame(
+            ['2026-01-24', '2026-01-10', '2026-01-07'],
+            array_map(static fn (array $row): string => Row::string($row, 'draw_date'), $rows)
+        );
         self::assertNull($rows[0]['total_amount'] ?? null, 'a left join, so an unevaluated draw is still listed');
     }
 
