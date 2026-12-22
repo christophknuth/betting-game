@@ -132,63 +132,11 @@
     <div class="card section">
       <h3>Tippschein erfassen</h3>
       <form @submit.prevent="submitTicket">
-        <div class="field-row">
-          <div class="field">
-            <label for="t-start">Abgabe am</label>
-            <input
-              id="t-start"
-              v-model="newTicket.periodStart"
-              type="date"
-              required
-            >
-          </div>
-          <div class="field">
-            <label for="t-weeks">Laufzeit (Wochen)</label>
-            <input
-              id="t-weeks"
-              v-model="newTicket.durationWeeks"
-              type="number"
-              min="1"
-              max="52"
-              required
-            >
-            <span class="hint">1–52, gezählt ab dem Abgabetag</span>
-          </div>
-          <div class="field">
-            <label for="t-days">Ziehungstage</label>
-            <select
-              id="t-days"
-              v-model="newTicket.drawDays"
-            >
-              <option
-                v-for="option in DRAW_DAY_OPTIONS"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ option.label }}
-              </option>
-            </select>
-            <span class="hint">gezogen wird auch an Feiertagen</span>
-          </div>
-          <div class="field">
-            <label for="t-sz">Superzahl</label>
-            <input
-              id="t-sz"
-              v-model="newTicket.superzahl"
-              type="number"
-              min="0"
-              max="9"
-            >
-            <span class="hint">letzte Ziffer der Losnummer; darf leer bleiben, wenn die eingetragen ist</span>
-          </div>
-          <div class="field">
-            <label for="t-ref">Losnummer / Referenz</label>
-            <input
-              id="t-ref"
-              v-model="newTicket.lotteryReference"
-            >
-          </div>
-        </div>
+        <TicketFields
+          v-model:ticket="newTicket"
+          :year="year"
+          id-prefix="t"
+        />
         <p
           v-if="year.status !== 'running'"
           class="state note"
@@ -200,33 +148,6 @@
           Der Schein übernimmt die Reihen aller aktiven Teilnehmer und erzeugt je Teilnehmer
           eine Gebühr. Eine spätere Korrektur einer Reihe ändert ihn nicht mehr.
         </p>
-        <!--
-          Zeitraum und Ziehungen werden nicht eingegeben, sondern berechnet — hier
-          stehen sie, bevor der Schein abgeschickt wird, statt danach in der Tabelle.
-        -->
-        <p
-          v-if="schedule !== null"
-          class="state note"
-        >
-          Der Schein läuft bis <strong>{{ formatDate(schedule.periodEnd) }}</strong> und nimmt
-          an <strong>{{ schedule.drawCount }}</strong> Ziehungen teil.
-        </p>
-        <p
-          v-if="outsideTippYear"
-          class="state note"
-        >
-          <strong>So wird der Schein nicht angenommen.</strong> Er muss ganz im Tippjahr
-          liegen, also zwischen {{ formatDate(year.startDate) }} und
-          {{ formatDate(year.endDate) }}.
-        </p>
-        <p
-          v-if="applicableFee !== null"
-          class="state note"
-        >
-          Für diesen Zeitraum gilt das <strong>{{ applicableFee.label }}</strong>
-          Bearbeitungsentgelt von {{ formatAmount(applicableFee.amount) }} — einmal je
-          Schein, zusätzlich zu den Reihenkosten.
-        </p>
         <button
           class="btn-primary"
           :disabled="submitTicketCmd.pending"
@@ -236,6 +157,31 @@
         </button>
         <CommandFeedback :command="submitTicketCmd" />
       </form>
+    </div>
+
+    <!-- B-30, B-31 -->
+    <div class="section">
+      <h3 class="list-title">
+        Abgegebene Tippscheine
+      </h3>
+      <div
+        v-if="tickets.error"
+        class="state error"
+      >
+        {{ tickets.error }}
+      </div>
+      <div
+        v-else-if="tickets.data && !tickets.data.tickets.length"
+        class="state empty"
+      >
+        Für dieses Tippjahr wurde noch kein Tippschein eingereicht.
+      </div>
+      <TicketList
+        v-else-if="tickets.data"
+        :tickets="tickets.data.tickets"
+        :year="year"
+        @corrected="reload"
+      />
     </div>
 
     <!-- B-29: einmal ausgeschüttet, bleibt nur noch die Korrektur -->
@@ -296,19 +242,20 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import CommandFeedback from '@/components/CommandFeedback.vue'
 import PayoutCorrection from '@/components/PayoutCorrection.vue'
 import PayoutOverview from '@/components/PayoutOverview.vue'
+import TicketFields from '@/components/TicketFields.vue'
+import TicketList from '@/components/TicketList.vue'
 import TippYearChecklist from '@/components/TippYearChecklist.vue'
 import TippYearStatusSelect from '@/components/TippYearStatusSelect.vue'
 import TippYearSuccessor from '@/components/TippYearSuccessor.vue'
 import api from '@/services/api'
 import { useCommand, useQuery } from '@/composables/useCommand'
 import { formatAmount, formatDate } from '@/support/format'
-import { applicableProcessingFee } from '@/support/processingFee'
-import { DRAW_DAY_OPTIONS, drawSchedule } from '@/support/drawSchedule'
+import { emptyTicket, ticketPayload } from '@/support/ticket'
 
 /**
  * One tipp year, at its own address.
@@ -326,6 +273,7 @@ const years = useQuery()
 const periods = useQuery()
 const people = useQuery()
 const payoutQuery = useQuery()
+const tickets = useQuery()
 
 const submitTicketCmd = useCommand()
 const payoutCmd = useCommand()
@@ -345,47 +293,15 @@ const runningYear = computed(() =>
   (years.data?.tippYears ?? []).find(candidate => candidate.status === 'running') ?? null
 )
 
-const newTicket = reactive({
-  periodStart: '',
-  // Both draw days is what the syndicate plays; the Laufzeit is the one number
-  // that genuinely differs from ticket to ticket.
-  durationWeeks: '',
-  drawDays: 'both',
-  superzahl: '',
-  lotteryReference: ''
-})
+const newTicket = ref(emptyTicket())
 const payout = reactive({ confirm: false, note: '' })
-
-// What the API will make of the form: neither the end of the period nor the
-// number of draws is entered, both follow from the Laufzeit.
-const schedule = computed(() => drawSchedule(
-  newTicket.periodStart,
-  newTicket.durationWeeks,
-  newTicket.drawDays
-))
-
-// The API refuses such a ticket; saying so here saves the round trip. Dates as
-// 'YYYY-MM-DD' compare correctly as the strings they are.
-const outsideTippYear = computed(() =>
-  schedule.value !== null && year.value !== null && (
-    newTicket.periodStart < year.value.startDate ||
-    schedule.value.periodEnd > year.value.endDate
-  )
-)
-
-// Shown while the form is being filled in, so the cost is visible before the
-// ticket is submitted rather than after. The API decides the actual rate.
-const applicableFee = computed(() => applicableProcessingFee(
-  newTicket.periodStart,
-  schedule.value?.periodEnd,
-  year.value
-))
 
 function reload() {
   return Promise.all([
     years.load(() => api.admin.getTippYears()),
     periods.load(() => api.admin.getBetPeriods(tippYearId.value)),
-    payoutQuery.load(() => api.admin.getPayout(tippYearId.value))
+    payoutQuery.load(() => api.admin.getPayout(tippYearId.value)),
+    tickets.load(() => api.getTickets(tippYearId.value))
   ])
 }
 
@@ -397,13 +313,9 @@ function reload() {
  * current, so re-reading immediately is safe rather than a race.
  */
 async function submitTicket() {
-  const accepted = await submitTicketCmd.run(key => api.admin.submitTicket(tippYearId.value, {
-    periodStart: newTicket.periodStart,
-    durationWeeks: Number(newTicket.durationWeeks),
-    drawDays: newTicket.drawDays,
-    ...(newTicket.superzahl === '' ? {} : { superzahl: Number(newTicket.superzahl) }),
-    ...(newTicket.lotteryReference === '' ? {} : { lotteryReference: newTicket.lotteryReference })
-  }, key))
+  const accepted = await submitTicketCmd.run(
+    key => api.admin.submitTicket(tippYearId.value, ticketPayload(newTicket.value), key)
+  )
 
   if (accepted) {
     await reload()
@@ -444,6 +356,12 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+}
+
+.list-title {
+  color: var(--gray-900);
+  font-size: 1.125rem;
+  margin-bottom: 0.75rem;
 }
 
 .section-title {

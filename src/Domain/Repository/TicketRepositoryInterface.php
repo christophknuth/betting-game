@@ -35,6 +35,14 @@ interface TicketRepositoryInterface
     public function findWithParticipation(int $tippYearId, int $participantId): array;
 
     /**
+     * B-30: what is on each ticket of the year and whose it is, by name.
+     *
+     * @return array<int, list<array{betRowId: int, participantId: int, displayName: string, numbers: list<int>}>>
+     *     ticket id => its rows
+     */
+    public function rowsByTicket(int $tippYearId): array;
+
+    /**
      * The rows as they were printed on the ticket, in the order they are stored.
      *
      * Evaluating a draw works on these rather than on the aggregate's rows: the

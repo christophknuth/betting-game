@@ -29,12 +29,13 @@ final class GetParticipantFeesHandler
 
         foreach ($rows as $row) {
             $amount = Row::float($row, 'amount');
+            $balance = FeeBalance::of($row);
             $status = Row::string($row, 'payment_status');
 
             $totalCharged += $amount;
 
             if ($status === 'open') {
-                $totalOpen += $amount;
+                $totalOpen += $balance['openAmount'];
                 $openCount++;
             }
 
@@ -46,6 +47,7 @@ final class GetParticipantFeesHandler
                 'periodStart' => Row::string($row, 'period_start'),
                 'periodEnd' => Row::string($row, 'period_end'),
                 'amount' => $amount,
+                ...$balance,
                 'dueDate' => Row::string($row, 'due_date'),
                 'paymentStatus' => $status,
                 'paidAt' => Row::nullableString($row, 'paid_at'),

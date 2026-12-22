@@ -24,6 +24,22 @@ describe('ShareDeduction', () => {
     expect(text).not.toContain('Offen sind noch')
   })
 
+  it('says what is added because it was paid too much', () => {
+    const text = plain({ grossAmount: 50, outstandingFees: 0, creditedFees: 7.4, amount: 57.4 })
+
+    expect(text).toContain('7,40 € zu viel bezahlt')
+    expect(text).toContain('von 50,00 € auf 57,40 €')
+    expect(text).not.toContain('nicht alle Gebühren')
+  })
+
+  it('names both where somebody owes and is owed', () => {
+    const text = plain({ grossAmount: 50, outstandingFees: 10, creditedFees: 7.4, amount: 47.4 })
+
+    expect(text).toContain('Offen sind noch 10,00 €')
+    expect(text).toContain('7,40 € zu viel bezahlt')
+    expect(text).toContain('von 50,00 € auf 47,40 €')
+  })
+
   it('is silent where nothing is owed', () => {
     expect(plain({ grossAmount: 80, outstandingFees: 0, amount: 80 })).toBe('')
   })

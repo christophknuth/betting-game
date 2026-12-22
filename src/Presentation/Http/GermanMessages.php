@@ -99,6 +99,17 @@ final class GermanMessages
             => 'Ein Tippschein lässt sich nur bei laufendem Tippjahr erfassen; dieses steht auf „%s"',
         'The Superzahl of ticket number %s is %d, not %d'
             => 'Die Superzahl zur Losnummer %s ist %d, nicht %d',
+        'A corrected ticket needs a Laufzeit and its draw days'
+            => 'Zur Korrektur eines Tippscheins gehören Laufzeit und Ziehungstage',
+        'The corrected ticket is identical to the current one'
+            => 'Der korrigierte Tippschein ist mit dem bisherigen identisch',
+        'Bet row %d is not on this ticket' => 'Die Tippreihe %d steht nicht auf diesem Tippschein',
+        'This tipp year has been distributed, its tickets cannot be corrected any more'
+            => 'Dieses Tippjahr ist ausgeschüttet – seine Tippscheine lassen sich nicht mehr korrigieren',
+        'Winnings of %.2f are booked for the draw of %s, which the corrected ticket '
+        . 'does not play. Enter 0.00 there first.'
+            => 'Für die Ziehung vom %2$s ist ein Gewinn von %1$s gebucht, und der korrigierte '
+                . 'Schein nimmt nicht an ihr teil. Trage dort zuerst 0,00 ein.',
         'Nobody joins on %s, the tipp year ends on %s'
             => 'Ein Beitritt am %s ist nicht möglich, das Tippjahr endet am %s',
         'Cannot add members to a distributed tipp year'
@@ -149,6 +160,8 @@ final class GermanMessages
                 . 'kommt dafür zu spät',
         'Fee %d is listed twice' => 'Die Gebühr %d ist doppelt angegeben',
         'Fee %d does not belong to tipp year %d' => 'Die Gebühr %d gehört nicht zum Tippjahr %d',
+        'A fee that was settled with the distribution is final'
+            => 'Eine mit der Ausschüttung verrechnete Gebühr ändert sich nicht mehr',
         'This fee is %s and cannot be reopened'
             => 'Diese Gebühr steht auf „%s" und lässt sich nicht wieder öffnen',
         'Only a closed tipp year can be distributed'
@@ -192,6 +205,7 @@ final class GermanMessages
         'Bet period %d does not exist' => 'Die Tippperiode %d gibt es nicht',
         'Participant %d does not exist' => 'Den Teilnehmer %d gibt es nicht',
         'Draw %d does not exist' => 'Die Ziehung %d gibt es nicht',
+        'Ticket %d does not exist' => 'Den Tippschein %d gibt es nicht',
         'Fee %d does not exist' => 'Die Gebühr %d gibt es nicht',
         'Command %s is unknown' => 'Das Kommando %s ist unbekannt',
         'No bet period covers %s' => 'Keine Tippperiode umfasst den %s',
@@ -201,8 +215,8 @@ final class GermanMessages
 
         // --- Who is asking ---------------------------------------------------
         'You may only access your own data' => 'Zugriff besteht nur auf die eigenen Daten',
-        'Only members of this tipp year may see its draws'
-            => 'Die Ziehungen eines Tippjahres sehen nur dessen Teilnehmer',
+        'Only members of this tipp year may see its draws and tickets'
+            => 'Die Ziehungen und Tippscheine eines Tippjahres sehen nur dessen Teilnehmer',
         'Only members of this tipp year may see their share of it'
             => 'Den Gewinnanteil eines Tippjahres sehen nur dessen Teilnehmer',
         'Admin access required' => 'Dafür sind Administratorrechte nötig',
@@ -241,6 +255,8 @@ final class GermanMessages
         'commandId must be a UUID' => 'Die commandId muss eine UUID sein',
         'draws must be an array' => 'draws muss eine Liste sein',
         'payments must be an array' => 'payments muss eine Liste sein',
+        'rows must be an array' => 'rows muss eine Liste sein',
+        'Each row must be an object' => 'Jede Reihe muss ein Objekt sein',
         'Each payment must be an object' => 'Jede Zahlung muss ein Objekt sein',
         'Each draw must be an object' => 'Jede Ziehung muss ein Objekt sein',
         'This idempotency key was already used for a different request'

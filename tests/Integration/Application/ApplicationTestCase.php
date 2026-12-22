@@ -13,6 +13,7 @@ use BettingGame\Application\Command\ChangeTippYearStatusCommand;
 use BettingGame\Application\Command\ChangeTippYearStatusHandler;
 use BettingGame\Application\Command\CorrectDrawHandler;
 use BettingGame\Application\Command\CorrectPayoutHandler;
+use BettingGame\Application\Command\CorrectTicketHandler;
 use BettingGame\Application\Command\CreateBetPeriodHandler;
 use BettingGame\Application\Command\EvaluateDrawRows;
 use BettingGame\Application\Command\CreateParticipantHandler;
@@ -37,6 +38,8 @@ use BettingGame\Application\Query\GetParticipantFeesHandler;
 use BettingGame\Application\Query\GetParticipantsHandler;
 use BettingGame\Application\Query\GetPayoutHandler;
 use BettingGame\Application\Query\GetPayoutShareHandler;
+use BettingGame\Application\Query\GetPeriodBetRowsHandler;
+use BettingGame\Application\Query\GetTicketsHandler;
 use BettingGame\Application\Query\GetTippYearsHandler;
 use BettingGame\Application\Projection\ProjectionManager;
 use BettingGame\Domain\Model\Draw;
@@ -169,6 +172,18 @@ abstract class ApplicationTestCase extends IntegrationTestCase
         );
     }
 
+    protected function correctTicket(): CorrectTicketHandler
+    {
+        return new CorrectTicketHandler(
+            $this->tickets,
+            $this->tippYears,
+            $this->draws,
+            $this->fees,
+            $this->evaluateDrawRows(),
+            $this->transaction
+        );
+    }
+
     protected function recordDraw(): RecordDrawHandler
     {
         return new RecordDrawHandler(
@@ -282,6 +297,16 @@ abstract class ApplicationTestCase extends IntegrationTestCase
     protected function getDraws(): GetDrawsHandler
     {
         return new GetDrawsHandler($this->draws, $this->tippYears);
+    }
+
+    protected function getTickets(): GetTicketsHandler
+    {
+        return new GetTicketsHandler($this->tickets, $this->tippYears);
+    }
+
+    protected function getPeriodBetRows(): GetPeriodBetRowsHandler
+    {
+        return new GetPeriodBetRowsHandler($this->betRows, $this->betPeriods);
     }
 
     protected function getTippYears(): GetTippYearsHandler

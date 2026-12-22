@@ -13,11 +13,23 @@ final class PayoutSharesTest extends TestCase
     /**
      * @param list<int> $ticketIds
      *
-     * @return array{participantId: int, active: bool, ticketIds: list<int>, outstandingFees: float}
+     * @return array{participantId: int, active: bool, ticketIds: list<int>, outstandingFees: float,
+     *     creditedFees: float}
      */
-    private static function member(int $id, bool $active = true, array $ticketIds = [], float $owes = 0.0): array
-    {
-        return ['participantId' => $id, 'active' => $active, 'ticketIds' => $ticketIds, 'outstandingFees' => $owes];
+    private static function member(
+        int $id,
+        bool $active = true,
+        array $ticketIds = [],
+        float $owes = 0.0,
+        float $credit = 0.0
+    ): array {
+        return [
+            'participantId' => $id,
+            'active' => $active,
+            'ticketIds' => $ticketIds,
+            'outstandingFees' => $owes,
+            'creditedFees' => $credit,
+        ];
     }
 
     /** @return list<float> */
@@ -70,6 +82,25 @@ final class PayoutSharesTest extends TestCase
 
         self::assertSame([5.0, 0.0], self::amounts($shares));
         self::assertSame(9.6, $shares->shareOf(8)['outstanding_fees'] ?? null, 'all of it is still named');
+    }
+
+    public function testWhatWasPaidTooMuchIsAddedToTheShare(): void
+    {
+        $shares = PayoutShares::of([1 => 100.0], [self::member(7, credit: 7.4), self::member(8)]);
+
+        self::assertSame([57.4, 50.0], self::amounts($shares), 'and nobody else gets less for it');
+        self::assertSame([50.0, 50.0], array_column($shares->shares(), 'gross_amount'));
+        self::assertSame(100.0, $shares->total(), 'it was never won');
+    }
+
+    public function testACreditAndADebtCancelEachOtherOut(): void
+    {
+        $shares = PayoutShares::of(
+            [1 => 10.0],
+            [self::member(7, owes: 9.6, credit: 7.4), self::member(8, owes: 20.0, credit: 7.4)]
+        );
+
+        self::assertSame([2.8, 0.0], self::amounts($shares));
     }
 
     public function testTheSharesAlwaysAddUpToTheTotal(): void

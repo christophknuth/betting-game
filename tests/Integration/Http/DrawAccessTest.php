@@ -75,7 +75,7 @@ final class DrawAccessTest extends HttpTestCase
 
         self::assertSame(403, $response->statusCode());
         self::assertSame(
-            'Die Ziehungen eines Tippjahres sehen nur dessen Teilnehmer',
+            'Die Ziehungen und Tippscheine eines Tippjahres sehen nur dessen Teilnehmer',
             $response->data()['message']
         );
     }

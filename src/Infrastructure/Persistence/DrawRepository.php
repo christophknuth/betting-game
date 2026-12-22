@@ -177,6 +177,36 @@ final class DrawRepository extends EventSourcedRepository implements DrawReposit
         );
     }
 
+    /** @return array{ticketId: int, total: float, breakdown: list<array{winningClass: int, amount: float}>}|null */
+    public function bookedWinningsOf(int $drawId): ?array
+    {
+        $row = $this->db->fetchOne(
+            'SELECT ticket_id, total_amount, winning_classes FROM ticket_draw_result WHERE draw_id = ?',
+            [$drawId]
+        );
+
+        if ($row === null) {
+            return null;
+        }
+
+        $breakdown = [];
+        foreach (Row::json($row, 'winning_classes') as $class) {
+            if (is_array($class)) {
+                /** @var array<string, mixed> $class */
+                $breakdown[] = [
+                    'winningClass' => Row::int($class, 'winning_class'),
+                    'amount' => Row::float($class, 'amount'),
+                ];
+            }
+        }
+
+        return [
+            'ticketId' => Row::int($row, 'ticket_id'),
+            'total' => Row::float($row, 'total_amount'),
+            'breakdown' => $breakdown,
+        ];
+    }
+
     public function totalWinnings(int $tippYearId): float
     {
         $row = $this->db->fetchOne(

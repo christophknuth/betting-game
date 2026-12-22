@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace BettingGame\Domain\Model;
 
+use BettingGame\Domain\Event\TicketCorrected;
 use BettingGame\Domain\Event\TicketSubmitted;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
+use BettingGame\Domain\Exception\InvalidArgumentException;
 use BettingGame\Domain\ValueObject\DateRange;
 use BettingGame\Domain\ValueObject\DrawSchedule;
 use BettingGame\Domain\ValueObject\EvenSplit;
 use BettingGame\Domain\ValueObject\LottoNumbers;
+use BettingGame\Domain\ValueObject\ProcessingFees;
 use BettingGame\Domain\ValueObject\Superzahl;
 use DateTimeImmutable;
 
@@ -18,7 +21,8 @@ use DateTimeImmutable;
  *
  * It carries a snapshot of every active bet row. A later correction of a bet
  * row does not reach back into a submitted ticket - that is why the numbers are
- * copied rather than referenced.
+ * copied rather than referenced. Where the copy itself is wrong, the ticket is
+ * corrected (B-31), and that is a statement about this slip and no other.
  *
  * What was handed in is a start date and a `DrawSchedule`; the period's end and
  * the number of draws are derived from those and then kept as facts of the
@@ -77,21 +81,7 @@ final class Ticket
             throw new BusinessRuleViolationException('A processing fee cannot be negative');
         }
 
-        // B-26: the slip has one Superzahl, printed as the last digit of its
-        // Losnummer. Typed in differently, every class "+ Superzahl" would be
-        // evaluated against a number that is not on the ticket.
-        $printed = $lotteryReference === null ? null : Superzahl::fromLosnummer($lotteryReference);
-
-        if ($printed !== null && $superzahl !== null && !$printed->equals($superzahl)) {
-            throw new BusinessRuleViolationException(sprintf(
-                'The Superzahl of ticket number %s is %d, not %d',
-                $lotteryReference,
-                $printed->value(),
-                $superzahl->value()
-            ));
-        }
-
-        $superzahl ??= $printed;
+        $superzahl = self::printedSuperzahl($superzahl, $lotteryReference);
 
         // Neither of these is a number anyone hands in: the Laufzeit and the
         // chosen draw days decide them, and the schedule has already refused
@@ -100,22 +90,8 @@ final class Ticket
         $periodEnd = $schedule->periodEnd($periodStart);
         $drawCount = $schedule->drawCount();
 
-        // Every draw of the ticket has to belong to the year that pays for it.
-        // One after the year's last day belongs to the next one, where no
-        // ticket covers it: its winnings could not be booked in either, while
-        // the draw was billed all the same.
-        $period = new DateRange($periodStart, $periodEnd);
-
-        if (!$tippYearRange->covers($period)) {
-            throw new BusinessRuleViolationException(
-                sprintf('The ticket runs %s and is not inside the tipp year %s', $period, $tippYearRange)
-            );
-        }
-
-        // The Bearbeitungsentgelt is charged once for the Spielauftrag, not per
-        // row and not per draw - which is why it is added rather than folded
-        // into the row price, and why the share below no longer divides evenly.
-        $totalCost = round(count($rows) * $drawCount * $ticketCostPerRow + $processingFee, 2);
+        self::assertInside($tippYearRange, $periodStart, $periodEnd);
+        $totalCost = self::costOf(count($rows), $drawCount, $ticketCostPerRow, $processingFee);
 
         $ticket = new self(
             $id,
@@ -142,20 +118,208 @@ final class Ticket
             $schedule->drawDays(),
             $drawCount,
             $totalCost,
-            array_map(
-                static fn (array $row): array => [
-                    'bet_row_id' => $row['betRowId'],
-                    'participant_id' => $row['participantId'],
-                    'numbers' => $row['numbers']->toArray(),
-                ],
-                array_values($rows)
-            ),
+            $ticket->rowSnapshots(),
             $superzahl?->value(),
             $lotteryReference,
             $processingFee
         ));
 
         return $ticket;
+    }
+
+    /**
+     * B-31: the ticket as it should have been entered.
+     *
+     * Everything is stated, not only what changed - an absent Superzahl would
+     * otherwise mean both "unchanged" and "there is none". The rows are the
+     * exception: only the ones named get other numbers. Who is on the ticket
+     * does not change, that was settled when it was handed in.
+     *
+     * A null schedule leaves the period alone. It is what a ticket from before
+     * the Laufzeit was recorded has, and no other one.
+     *
+     * @param array<int, LottoNumbers> $numbers bet row id => what is on the slip
+     */
+    public function correct(
+        DateTimeImmutable $periodStart,
+        ?DrawSchedule $schedule,
+        DateRange $tippYearRange,
+        float $ticketCostPerRow,
+        ProcessingFees $processingFees,
+        array $numbers,
+        ?Superzahl $superzahl,
+        ?string $lotteryReference
+    ): void {
+        $before = $this->state();
+
+        if ($schedule !== null) {
+            $this->reschedule($periodStart, $schedule, $tippYearRange, $ticketCostPerRow, $processingFees);
+        } elseif ($this->schedule !== null || $periodStart != $this->periodStart) {
+            throw new BusinessRuleViolationException('A corrected ticket needs a Laufzeit and its draw days');
+        }
+
+        $this->superzahl = self::printedSuperzahl($superzahl, $lotteryReference);
+        $this->lotteryReference = $lotteryReference;
+        $this->replaceNumbers($numbers);
+
+        if ($this->state() === $before) {
+            throw new BusinessRuleViolationException('The corrected ticket is identical to the current one');
+        }
+
+        $this->version++;
+
+        $this->recordEvent(new TicketCorrected(
+            (string) $this->id,
+            $this->periodStart->format('Y-m-d'),
+            $this->periodEnd->format('Y-m-d'),
+            $this->schedule?->durationWeeks(),
+            $this->schedule?->drawDays(),
+            $this->drawCount,
+            $this->totalCost,
+            $this->rowSnapshots(),
+            $this->superzahl?->value(),
+            $this->lotteryReference,
+            $this->processingFee
+        ));
+    }
+
+    /**
+     * The price is only worked out again where the ticket plays longer or
+     * shorter than it was billed for. What a Superzahl added later must not do
+     * is change what somebody owes.
+     */
+    private function reschedule(
+        DateTimeImmutable $periodStart,
+        DrawSchedule $schedule,
+        DateRange $tippYearRange,
+        float $ticketCostPerRow,
+        ProcessingFees $processingFees
+    ): void {
+        $periodEnd = $schedule->periodEnd($periodStart);
+        self::assertInside($tippYearRange, $periodStart, $periodEnd);
+
+        $sameLength = $periodStart->diff($periodEnd)->days === $this->periodStart->diff($this->periodEnd)->days;
+
+        if (!$sameLength || $schedule->drawCount() !== $this->drawCount) {
+            $this->drawCount = $schedule->drawCount();
+            $this->processingFee = $processingFees->forPeriod($periodStart, $periodEnd);
+            $this->totalCost = self::costOf(
+                count($this->rows),
+                $this->drawCount,
+                $ticketCostPerRow,
+                $this->processingFee
+            );
+        }
+
+        $this->periodStart = $periodStart;
+        $this->periodEnd = $periodEnd;
+        $this->schedule = $schedule;
+    }
+
+    /** @param array<int, LottoNumbers> $numbers */
+    private function replaceNumbers(array $numbers): void
+    {
+        $rows = [];
+
+        foreach ($this->rows as $row) {
+            $row['numbers'] = $numbers[$row['betRowId']] ?? $row['numbers'];
+            unset($numbers[$row['betRowId']]);
+            $rows[] = $row;
+        }
+
+        if ($numbers !== []) {
+            throw new InvalidArgumentException(
+                sprintf('Bet row %d is not on this ticket', array_key_first($numbers))
+            );
+        }
+
+        $this->rows = $rows;
+    }
+
+    /**
+     * What a correction can change, to tell whether it did.
+     *
+     * @return list<mixed>
+     */
+    private function state(): array
+    {
+        return [
+            $this->periodStart->format('Y-m-d'),
+            $this->schedule?->durationWeeks(),
+            $this->schedule?->drawDays(),
+            $this->superzahl?->value(),
+            $this->lotteryReference,
+            $this->rowSnapshots(),
+        ];
+    }
+
+    /** @return list<array{bet_row_id: int, participant_id: int, numbers: list<int>}> */
+    private function rowSnapshots(): array
+    {
+        return array_map(
+            static fn (array $row): array => [
+                'bet_row_id' => $row['betRowId'],
+                'participant_id' => $row['participantId'],
+                'numbers' => $row['numbers']->toArray(),
+            ],
+            $this->rows
+        );
+    }
+
+    /**
+     * B-26: the slip has one Superzahl, printed as the last digit of its
+     * Losnummer. Typed in differently, every class "+ Superzahl" would be
+     * evaluated against a number that is not on the ticket.
+     */
+    private static function printedSuperzahl(?Superzahl $superzahl, ?string $lotteryReference): ?Superzahl
+    {
+        $printed = $lotteryReference === null ? null : Superzahl::fromLosnummer($lotteryReference);
+
+        if ($printed !== null && $superzahl !== null && !$printed->equals($superzahl)) {
+            throw new BusinessRuleViolationException(sprintf(
+                'The Superzahl of ticket number %s is %d, not %d',
+                $lotteryReference,
+                $printed->value(),
+                $superzahl->value()
+            ));
+        }
+
+        return $superzahl ?? $printed;
+    }
+
+    /**
+     * Every draw of the ticket has to belong to the year that pays for it.
+     *
+     * One after the year's last day belongs to the next one, where no ticket
+     * covers it: its winnings could not be booked in either, while the draw was
+     * billed all the same.
+     */
+    private static function assertInside(
+        DateRange $tippYearRange,
+        DateTimeImmutable $periodStart,
+        DateTimeImmutable $periodEnd
+    ): void {
+        $period = new DateRange($periodStart, $periodEnd);
+
+        if (!$tippYearRange->covers($period)) {
+            throw new BusinessRuleViolationException(
+                sprintf('The ticket runs %s and is not inside the tipp year %s', $period, $tippYearRange)
+            );
+        }
+    }
+
+    /**
+     * The Bearbeitungsentgelt is charged once for the Spielauftrag, not per row
+     * and not per draw - which is why it is added rather than folded into the
+     * row price, and why the fee shares below no longer divide evenly.
+     */
+    private static function costOf(
+        int $rowCount,
+        int $drawCount,
+        float $ticketCostPerRow,
+        float $processingFee
+    ): float {
+        return round($rowCount * $drawCount * $ticketCostPerRow + $processingFee, 2);
     }
 
     /**
@@ -221,6 +385,21 @@ final class Ticket
     public function feeShares(): array
     {
         return EvenSplit::of($this->totalCost, count($this->rows));
+    }
+
+    /**
+     * Whether it takes part in the draw of this day.
+     *
+     * The same rule `TicketRepository::playsOn()` asks the database for many
+     * tickets at once; here it is about this one, as it stands corrected.
+     */
+    public function plays(DateTimeImmutable $date): bool
+    {
+        $day = $date->format('Y-m-d');
+
+        return $day >= $this->periodStart->format('Y-m-d')
+            && $day <= $this->periodEnd->format('Y-m-d')
+            && ($this->schedule === null || $this->schedule->plays($date));
     }
 
     public function rowCount(): int

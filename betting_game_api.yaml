@@ -404,6 +404,45 @@ paths:
   # ADMIN - participants
   # ============================================
 
+  /tipp-years/{tippYearId}/tickets:
+    get:
+      tags:
+        - Tipp Year
+      summary: Retrieve the tickets and what is on them (B-30)
+      description: |
+        Every ticket of the tipp year, the newest first, with all of its rows - from the day
+        it is handed in, so that a mistake is found before the first draw.
+
+        Open to the same people as the draws: members of that tipp year, past ones included,
+        and the administrator. Everybody else gets `403`.
+      operationId: getTickets
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TippYearIdPath'
+      responses:
+        '200':
+          description: Tickets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tippYearId:
+                    type: integer
+                  tickets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TicketReadModel'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
   /admin/participants:
     get:
       tags:
@@ -635,6 +674,54 @@ paths:
   # ============================================
   # ADMIN - payments
   # ============================================
+
+  /admin/bet-periods/{betPeriodId}/bet-rows:
+    get:
+      tags:
+        - Admin - Bet Rows
+      summary: Who has a row for a bet period (B-06)
+      description: |
+        The rows assigned for one period, those of inactive participants included. Whoever
+        is missing has none yet.
+      operationId: getPeriodBetRows
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/BetPeriodIdPath'
+      responses:
+        '200':
+          description: Bet rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  betPeriodId:
+                    type: integer
+                  betRows:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        betRowId:
+                          type: integer
+                        participantId:
+                          type: integer
+                        displayName:
+                          type: string
+                        numbers:
+                          $ref: '#/components/schemas/LottoNumbers'
+                        assignedAt:
+                          type: string
+                          format: date-time
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
 
   /admin/fees/{feeId}/payment:
     put:
@@ -1212,6 +1299,77 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
 
+  /admin/tickets/{ticketId}:
+    put:
+      tags:
+        - Admin - Tipp Year
+      summary: Correct a ticket (B-31)
+      description: |
+        Puts right a ticket that was entered wrongly (CQRS command). The body is the ticket
+        as it should read: what is left out is taken away. `rows` is the exception, it names
+        only the rows with other numbers. Who is on the ticket does not change.
+
+        Another Laufzeit or other draw days change the cost and every fee. Whoever has paid
+        owes the difference; what was paid too much is credited with the distribution.
+
+        The draws of the ticket are evaluated again. Winnings already booked stay as they
+        are, and `details.drawsToCheck` names the draws where something moved.
+
+        `409` once the year is distributed, when nothing would change, when the ticket would
+        leave the tipp year or start on the same day as another one, and when a draw with
+        booked winnings would no longer be on it.
+      operationId: correctTicket
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TicketIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectTicketCommand'
+      responses:
+        '202':
+          description: Correction accepted
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CommandResponse'
+                  - type: object
+                    properties:
+                      details:
+                        type: object
+                        properties:
+                          changedFees:
+                            type: integer
+                            description: How many fees come to another amount now
+                          drawsToCheck:
+                            type: array
+                            description: Draws with booked winnings whose hits have changed
+                            items:
+                              type: object
+                              properties:
+                                drawId:
+                                  type: integer
+                                drawDate:
+                                  type: string
+                                  format: date
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
   /admin/tipp-years/{tippYearId}/payout:
     get:
       tags:
@@ -1531,6 +1689,20 @@ components:
       schema:
         type: integer
 
+    BetPeriodIdPath:
+      name: betPeriodId
+      in: path
+      required: true
+      schema:
+        type: integer
+
+    TicketIdPath:
+      name: ticketId
+      in: path
+      required: true
+      schema:
+        type: integer
+
     DrawIdPath:
       name: drawId
       in: path
@@ -1705,6 +1877,18 @@ components:
         amount:
           type: number
           format: decimal
+        paidAmount:
+          type: number
+          format: decimal
+          description: What has come in for it. Differs from `amount` after B-31
+        openAmount:
+          type: number
+          format: decimal
+          description: What is still to be paid
+        creditAmount:
+          type: number
+          format: decimal
+          description: What was paid too much, given back with the yearly distribution
         dueDate:
           type: string
           format: date
@@ -1725,6 +1909,55 @@ components:
         bookedBy:
           type: string
           nullable: true
+
+    TicketReadModel:
+      type: object
+      properties:
+        ticketId:
+          type: integer
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        durationWeeks:
+          type: integer
+          nullable: true
+          description: Null on tickets from before the Laufzeit was recorded
+        drawDays:
+          type: string
+          enum: [wednesday, saturday, both]
+          nullable: true
+        drawCount:
+          type: integer
+        lotteryReference:
+          type: string
+          nullable: true
+        superzahl:
+          type: integer
+          nullable: true
+        processingFee:
+          type: number
+          format: decimal
+        totalCost:
+          type: number
+          format: decimal
+        status:
+          type: string
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              betRowId:
+                type: integer
+              participantId:
+                type: integer
+              displayName:
+                type: string
+              numbers:
+                $ref: '#/components/schemas/LottoNumbers'
 
     PayoutShareReadModel:
       type: object
@@ -1764,8 +1997,13 @@ components:
           format: decimal
           nullable: true
           description: |
-            Fees of the year not paid when it is distributed. They make the difference between
-            `grossAmount` and `amount`, which does not go below zero
+            Fees of the year not paid when it is distributed. `amount` is `grossAmount`
+            plus `creditedFees` less these, and does not go below zero
+        creditedFees:
+          type: number
+          format: decimal
+          nullable: true
+          description: Fees paid too much, because a ticket was corrected later (B-31)
         paymentStatus:
           type: string
           enum: [open, paid]
@@ -1813,6 +2051,10 @@ components:
         totalWithheld:
           type: number
           format: decimal
+        totalCredited:
+          type: number
+          format: decimal
+          description: Fees paid too much, over all shares
         totalPayout:
           type: number
           format: decimal
@@ -1833,6 +2075,10 @@ components:
               outstandingFees:
                 type: number
                 format: decimal
+              creditedFees:
+                type: number
+                format: decimal
+                description: Fees paid too much, added to the share
               withheld:
                 type: number
                 format: decimal
@@ -2438,6 +2684,44 @@ components:
         lotteryReference:
           type: string
           nullable: true
+
+    CorrectTicketCommand:
+      type: object
+      required:
+        - periodStart
+      properties:
+        periodStart:
+          type: string
+          format: date
+        durationWeeks:
+          type: integer
+          minimum: 1
+          maximum: 52
+          description: Required together with `drawDays`, except for a ticket that never had one
+        drawDays:
+          type: string
+          enum: [wednesday, saturday, both]
+        superzahl:
+          type: integer
+          minimum: 0
+          maximum: 9
+          nullable: true
+        lotteryReference:
+          type: string
+          nullable: true
+        rows:
+          type: array
+          description: Only the rows whose numbers change
+          items:
+            type: object
+            required:
+              - betRowId
+              - numbers
+            properties:
+              betRowId:
+                type: integer
+              numbers:
+                $ref: '#/components/schemas/LottoNumbers'
 
     DistributePayoutCommand:
       type: object

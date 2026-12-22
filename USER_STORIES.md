@@ -89,6 +89,8 @@ The period length is therefore a **configuration, not an assumption in code**. T
 | **B-24** | As a **participant** I want to see all rows of the active ticket for a draw, with the winning ones highlighted, so that I can tell at a glance what the syndicate achieved. | `GET /tipp-years/{id}/draws` | **TicketRow** ⋈ **TicketRowMatch** ⋈ **Participant** | 🟢 |
 | **B-26** | As a **participant** I want to see which slip took part in a draw, by its Losnummer and the Superzahl that follows from it, so that I can check the evaluation against the ticket in my hand. | `GET /tipp-years/{id}/draws` | `Ticket.lottery_reference`, `.superzahl` | 🟢 |
 
+| **B-30** | As a **participant** I want to see what is on a ticket — every row, the Losnummer and the Superzahl — so that a mistake is found before it matters. | `GET /tipp-years/{id}/tickets` | **Ticket** ⋈ **TicketRow** ⋈ **Participant** | 🟢 |
+
 **Acceptance criteria:**
 
 - B-01: `404` for as long as no row is assigned to the participant for the running period
@@ -104,6 +106,10 @@ The period length is therefore a **configuration, not an assumption in code**. T
 - B-26: it cannot contradict the Losnummer. Where the reference is one — seven digits — its last digit is the Superzahl: left out, it is filled in, and typed in differently it is `409`. Any other reference says nothing about it and is left alone
 - B-26: the ticket's Superzahl is **not** the drawn one and is shown as its own fact. It is the last digit of the Losnummer, it applies to every row of the slip, and it is what decides the classes "+ Superzahl". Where it is missing, no row can reach one of them — which the view says rather than leaving the reader to work out
 - B-26: the Losnummer is what makes the choice of ticket checkable. Ticket periods may overlap (only two *starts* on the same day are refused), so the API picks the one handed in last; naming it by the number on the slip is what lets a reader see which one that was
+
+- B-30: from the day the ticket is handed in, not from its first draw. Until then nobody but the administrator had seen what was entered, and B-24 needs a draw
+- B-30: all rows of the ticket with their names, to the members of that tipp year and the administrator; `403` for everybody else. The same circle and the same reason as B-05 and B-24
+- B-03: a fee says what has been paid for it, what is still open and what was paid too much. The three differ from the amount only after a ticket was corrected (B-31)
 
 ## Administrator
 
@@ -122,6 +128,7 @@ The period length is therefore a **configuration, not an assumption in code**. T
 
 - B-06: `409` when a row already exists for this period — enforced through the UK, not through a check in code. A correction within the running period needs an explicit replacement reason
 - B-06: exactly six distinct numbers from 1–49, stored ascending
+- B-06: before entering one, the administrator sees who has a row for the period and which numbers, `GET /admin/bet-periods/{id}/bet-rows` — inactive participants included, their row is there all the same
 - B-08: `409` on a day that is neither a Wednesday nor a Saturday, for a correction (B-28) as well — 6 aus 49 is drawn on no other, so the date is a typo
 - B-08: `409` on a duplicate draw date; numbers and bonus number (0–9) are checked against the same rules
 - B-09: computes the hits per row (**TicketRowMatch**) from `Draw.numbers` and the `TicketRow` snapshots, and sums the ticket's winnings
@@ -153,6 +160,7 @@ in this order.
 | **B-14** | As an **administrator** I want to define a tipp year's bet periods freely, so that I decide how often a row may change. | `POST /admin/tipp-years/{id}/bet-periods` | **BetPeriod** | 🟢 |
 | **B-11** | As an **administrator** I want to add a participant to a tipp year. | `POST /admin/tipp-years/{id}/members` | **Membership** | 🟢 ♻️ |
 | **B-12** | As an **administrator** I want to record the monthly ticket, so that fees come into being and draws can be attributed. | `POST /admin/tipp-years/{id}/tickets` | **Ticket**, **TicketRow**, **Fee** per participant | 🟢 |
+| **B-31** | As an **administrator** I want to correct a ticket after it was handed in, so that a missing Superzahl or a wrong number does not stay on it. | `PUT /admin/tickets/{id}` | **Ticket**, **TicketRow**, **Fee**, **TicketRowMatch** | 🟢 |
 | **B-13** | As an **administrator** I want to record the yearly distribution, so that every participant receives their share. | `POST /admin/tipp-years/{id}/payout` | **Payout**, **PayoutShare** | 🟢 |
 | **B-29** | As an **administrator** I want to correct a distribution that was booked wrongly, with a reason, so that a mistake can be put right without the first version disappearing. | `PUT /admin/tipp-years/{id}/payout` | **Payout**, **PayoutShare**, **TicketDrawResult** | 🟢 |
 | **B-18** | As an **administrator** I want to set the status of a tipp year, so that I can start it, end it and correct a wrong booking. | `PUT /admin/tipp-years/{id}/status` | **TippYear** | 🟢 |
@@ -173,9 +181,17 @@ in this order.
 - B-12: because the fee is charged once, the total is generally **not** a multiple of the row count. The shares are split in whole cents with the remainder on the first, so they add back up to the ticket exactly — rounding each share separately would under-bill the syndicate by a cent per ticket
 - B-12: the ticket and all of its fees are written in one transaction. Either everybody on it is billed or it has not been handed in — a ticket with half its fees could not be completed, and not be repeated either, because its period was taken
 - B-12: the rows are copied into **TicketRow** as a snapshot — a later correction to the **BetRow** does not change submitted tickets
+- B-31: the ticket is sent as it should read — day, Laufzeit, draw days, Superzahl, Losnummer. What is left out is taken away; only `rows` names just the ones with other numbers. The rules of B-12 and B-26 apply as they do when it is handed in. **Who** is on the ticket does not change
+- B-31: it changes this ticket and not the **BetRow** it came from, just as B-06 does not change a ticket
+- B-31: another Laufzeit or other draw days change the cost, and with it every fee. Who has paid owes **the difference**, and only that; what was paid too much is **credited with the distribution** (B-13). A waived fee stays waived. Where neither changes, the cost stays as it was billed, also if the year's prices have changed since
+- B-31: the draws are evaluated again, those the ticket gained and those it lost included. **Winnings already booked stay**: they were read off a statement. The answer names the draws where something moved, `details.drawsToCheck`, for somebody to look at
+- B-31: `409` when a draw with booked winnings would no longer be on the ticket. They would belong to a ticket that did not play; they have to be set to `0.00` first
+- B-31: `409` once the year is distributed, and for a correction that changes nothing. No reason is asked for: the history keeps the ticket before and after as `ticket.corrected` and `fee.corrected`
+- B-31: a ticket from before the Laufzeit was recorded can be corrected without one, as long as its first day stays the same
 - B-13: **not before every draw is in.** `409` until the last Wednesday or Saturday of the year has come, and as long as a draw one of its tickets played in has no recorded winnings — a draw nobody entered counts as missing too. Days on which no ticket played do not hold it up
 - B-13: `total_winnings` = the sum of all **TicketDrawResult** of the year. An **active** member shares in every draw of it, whatever they have paid: a fee is collected after the ticket went in, so at the first draw hardly anybody has. An **inactive** one shares in the draws of the tickets they were on. Each ticket's winnings are split evenly among those entitled to it; the rounding difference goes onto the first share
 - B-13: **open fees of the year are taken off the share**, of active and inactive members alike and down to zero, never below — a distribution does not send anybody a bill. A waived fee is not owed. What is withheld stays with the syndicate, which advanced the ticket, and is not shared out among the others
+- B-13: **what was paid too much is added to the share** (B-31) before the open fees come off it: whoever owes for one ticket and is owed for another gets the difference
 - B-13: **the distribution ends every open payment.** Each open fee of the year becomes `offset`, which counts like a payment, in the same transaction as the shares — also where the share was too small to cover it. A later payment is refused (`409`): it would be paid in to be handed straight back
 - B-13: the administrator sees all of this **before** booking it, `GET /admin/tipp-years/{id}/payout`: who gets what, who has not paid everything and gets less for it, and which draws are missing. Once booked the same address answers with what was booked. The participant is told in B-04 that open fees make their share smaller, and by how much
 - B-13: every member has a share on record, `0.00` included, with what they won and what they owed. `share_per_participant` is what an active member won
@@ -425,7 +441,7 @@ model.
 
 | Stage | Stories | Done |
 |---|---|---|
-| Base | 29 | **29** — all |
+| Base | 31 | **31** — all |
 | E1 | 9 | 1 — E1-01 (self-registration) |
 | E2 | 7 | partly present, but no longer routed |
 | Operations | 4 | **4** — all |
@@ -445,7 +461,8 @@ mainly the infrastructure that is usable for the base version, not the domain lo
 | B-05 | `GET /tipp-years/{id}/draws` | — | `GetDrawsHandler` |
 | B-24 | `GET /tipp-years/{id}/draws` | — | `GetDrawsHandler` |
 | B-26 | `GET /tipp-years/{id}/draws` | — | `GetDrawsHandler` |
-| B-06 | `PUT /admin/participants/{id}/bet-row` | `AssignBetRowHandler` | — |
+| B-30 | `GET /tipp-years/{id}/tickets` | — | `GetTicketsHandler` |
+| B-06 | `PUT /admin/participants/{id}/bet-row`, `GET /admin/bet-periods/{id}/bet-rows` | `AssignBetRowHandler` | `GetPeriodBetRowsHandler` |
 | B-07 | `PUT /admin/fees/{id}/payment`, `GET /admin/fees` | `RecordFeePaymentHandler` | `GetFeesHandler` |
 | B-08 | `POST /admin/draws` | `RecordDrawHandler` | — |
 | B-22 | `POST /admin/draws` | `RecordDrawHandler` | — |
@@ -456,6 +473,7 @@ mainly the infrastructure that is usable for the base version, not the domain lo
 | B-10 | `POST`/`GET /admin/tipp-years` | `CreateTippYearHandler` | `GetTippYearsHandler` |
 | B-11 | `POST /admin/tipp-years/{id}/members` | `AddMemberHandler` | — |
 | B-12 | `POST /admin/tipp-years/{id}/tickets` | `SubmitTicketHandler` | — |
+| B-31 | `PUT /admin/tickets/{id}` | `CorrectTicketHandler` | — |
 | B-13 | `POST /admin/tipp-years/{id}/payout` | `DistributePayoutHandler` | — |
 | B-29 | `PUT /admin/tipp-years/{id}/payout` | `CorrectPayoutHandler` | — |
 | B-18 | `PUT /admin/tipp-years/{id}/status` | `ChangeTippYearStatusHandler` | — |

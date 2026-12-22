@@ -15,6 +15,7 @@ use BettingGame\Presentation\Controller\AdminDrawController;
 use BettingGame\Presentation\Controller\AdminFeeController;
 use BettingGame\Presentation\Controller\AdminOperationsController;
 use BettingGame\Presentation\Controller\AdminParticipantController;
+use BettingGame\Presentation\Controller\AdminTicketController;
 use BettingGame\Presentation\Controller\AdminTippYearController;
 use BettingGame\Presentation\Controller\CommandStatusController;
 use BettingGame\Presentation\Controller\HealthController;
@@ -67,10 +68,15 @@ abstract class HttpTestCase extends ApplicationTestCase
             ),
             'BettingGame\Presentation\Controller\TippYearController' => new TippYearController(
                 $this->getDraws(),
+                $this->getTickets(),
                 $this->tippYears
             ),
             'BettingGame\Presentation\Controller\AdminBetRowController' => new AdminBetRowController(
-                $this->assignBetRow()
+                $this->assignBetRow(),
+                $this->getPeriodBetRows()
+            ),
+            'BettingGame\Presentation\Controller\AdminTicketController' => new AdminTicketController(
+                $this->correctTicket()
             ),
             'BettingGame\Presentation\Controller\RegistrationController' => new RegistrationController(
                 $this->registerParticipant(),

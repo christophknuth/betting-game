@@ -21,6 +21,13 @@ interface BetRowRepositoryInterface
     public function findByPeriod(int $betPeriodId): array;
 
     /**
+     * B-06: the rows of a period with the names behind them.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function overviewOf(int $betPeriodId): array;
+
+    /**
      * B-01: the participant's row valid on a given day.
      */
     public function findActiveRowOf(int $participantId, int $tippYearId, DateTimeImmutable $date): ?BetRow;

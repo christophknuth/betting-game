@@ -50,6 +50,13 @@
             {{ payout.distributed ? 'Verrechnete Gebühren' : 'Offene Gebühren' }}
           </th>
           <th
+            v-if="anyCredit"
+            scope="col"
+            class="numeric"
+          >
+            Gutschrift
+          </th>
+          <th
             scope="col"
             class="numeric"
           >
@@ -74,6 +81,12 @@
           </td>
           <td class="numeric">
             {{ share.outstandingFees > 0 ? formatAmount(share.outstandingFees) : '–' }}
+          </td>
+          <td
+            v-if="anyCredit"
+            class="numeric"
+          >
+            {{ share.creditedFees > 0 ? formatAmount(share.creditedFees) : '–' }}
           </td>
           <td class="numeric">
             <strong>{{ formatAmount(share.amount) }}</strong>
@@ -108,6 +121,9 @@ const missing = computed(() => {
 
   return days.length > SHOWN ? `${shown} und ${days.length - SHOWN} weitere` : shown
 })
+
+/** Fees paid too much, after a ticket got cheaper (B-31). Rare, so no column without one. */
+const anyCredit = computed(() => props.payout.shares.some(share => share.creditedFees > 0))
 
 const debtors = computed(() => props.payout.shares.filter(share => share.outstandingFees > 0))
 

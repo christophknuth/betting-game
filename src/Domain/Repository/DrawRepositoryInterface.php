@@ -28,6 +28,14 @@ interface DrawRepositoryInterface
     public function findWithWinnings(int $tippYearId): array;
 
     /**
+     * What was booked for a draw and on which ticket, or null for as long as
+     * nothing is (B-31).
+     *
+     * @return array{ticketId: int, total: float, breakdown: list<array{winningClass: int, amount: float}>}|null
+     */
+    public function bookedWinningsOf(int $drawId): ?array;
+
+    /**
      * B-13: the sum of everything the year's tickets won - the amount to distribute.
      */
     public function totalWinnings(int $tippYearId): float;

@@ -150,6 +150,7 @@
           <td>{{ formatDate(fee.periodStart) }} – {{ formatDate(fee.periodEnd) }}</td>
           <td class="numeric">
             {{ formatAmount(fee.amount) }}
+            <FeeBalance :fee="fee" />
           </td>
           <td>{{ formatDate(fee.dueDate) }}</td>
           <td>
@@ -183,6 +184,7 @@
     <p class="subtitle">
       {{ selected.displayName }} · {{ formatAmount(selected.amount) }} ·
       fällig {{ formatDate(selected.dueDate) }}
+      <FeeBalance :fee="selected" />
     </p>
 
     <form @submit.prevent="record">
@@ -277,6 +279,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import CommandFeedback from '@/components/CommandFeedback.vue'
+import FeeBalance from '@/components/FeeBalance.vue'
 import api from '@/services/api'
 import { useCommand, useQuery } from '@/composables/useCommand'
 import { formatAmount, formatDate, statusLabel } from '@/support/format'

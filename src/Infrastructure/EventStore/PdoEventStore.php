@@ -13,6 +13,7 @@ use BettingGame\Domain\Event\DrawCorrected;
 use BettingGame\Domain\Event\DrawRecorded;
 use BettingGame\Domain\Event\DrawWinningsRecorded;
 use BettingGame\Domain\Event\FeeCharged;
+use BettingGame\Domain\Event\FeeCorrected;
 use BettingGame\Domain\Event\FeePaymentRecorded;
 use BettingGame\Domain\Event\MemberAdded;
 use BettingGame\Domain\Event\ParticipantApproved;
@@ -22,6 +23,7 @@ use BettingGame\Domain\Event\ParticipantStatusChanged;
 use BettingGame\Domain\Event\PayoutCorrected;
 use BettingGame\Domain\Event\PayoutDistributed;
 use BettingGame\Domain\Event\SuccessorAssigned;
+use BettingGame\Domain\Event\TicketCorrected;
 use BettingGame\Domain\Event\TicketSubmitted;
 use BettingGame\Domain\Event\TippYearCreated;
 use BettingGame\Domain\Event\TippYearStatusChanged;
@@ -456,6 +458,36 @@ final class PdoEventStore implements EventStoreInterface
                 Row::nullableInt($eventData, 'superzahl'),
                 Row::nullableString($eventData, 'lottery_reference'),
                 Row::nullableFloat($eventData, 'processing_fee') ?? 0.0,
+                $domainEventId,
+                $occurredAt,
+                $causationId,
+                $correlationId
+            ),
+            'ticket.corrected' => new TicketCorrected(
+                Row::string($eventData, 'ticket_id'),
+                Row::string($eventData, 'period_start'),
+                Row::string($eventData, 'period_end'),
+                // Null where the ticket is from before the Laufzeit was asked for
+                Row::nullableInt($eventData, 'duration_weeks'),
+                Row::nullableString($eventData, 'draw_days'),
+                Row::int($eventData, 'draw_count'),
+                Row::float($eventData, 'total_cost'),
+                self::objectList($eventData, 'rows'),
+                Row::nullableInt($eventData, 'superzahl'),
+                Row::nullableString($eventData, 'lottery_reference'),
+                Row::float($eventData, 'processing_fee'),
+                $domainEventId,
+                $occurredAt,
+                $causationId,
+                $correlationId
+            ),
+            'fee.corrected' => new FeeCorrected(
+                Row::string($eventData, 'fee_id'),
+                Row::int($eventData, 'participant_id'),
+                Row::float($eventData, 'amount'),
+                Row::float($eventData, 'paid_amount'),
+                Row::string($eventData, 'due_date'),
+                Row::string($eventData, 'payment_status'),
                 $domainEventId,
                 $occurredAt,
                 $causationId,

@@ -53,14 +53,17 @@ final class GetPayoutHandler
 
         $result = [];
         $withheldCents = 0;
+        $creditedCents = 0;
         $payoutCents = 0;
 
         foreach ($shares as $share) {
             $participant = $this->participants->findParticipant($share['participant_id']);
             // In cents: 80.00 - 60.80 is 19.200000000000003 as floats
             $amountCents = (int) round($share['amount'] * 100);
-            $withheld = (int) round($share['gross_amount'] * 100) - $amountCents;
+            $credited = (int) round($share['credited_fees'] * 100);
+            $withheld = (int) round($share['gross_amount'] * 100) + $credited - $amountCents;
             $withheldCents += $withheld;
+            $creditedCents += $credited;
             $payoutCents += $amountCents;
 
             $result[] = [
@@ -69,6 +72,7 @@ final class GetPayoutHandler
                 'isActive' => $participant?->isActive() ?? false,
                 'grossAmount' => $share['gross_amount'],
                 'outstandingFees' => $share['outstanding_fees'],
+                'creditedFees' => $share['credited_fees'],
                 'withheld' => (float) $withheld / 100,
                 'amount' => $share['amount'],
             ];
@@ -90,6 +94,7 @@ final class GetPayoutHandler
                 ? $this->draws->totalWinnings($tippYear->id())
                 : Row::float($payout, 'total_winnings'),
             'totalWithheld' => (float) $withheldCents / 100,
+            'totalCredited' => (float) $creditedCents / 100,
             'totalPayout' => (float) $payoutCents / 100,
             'shares' => $result,
         ]);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BettingGame\Domain\Model;
 
 use BettingGame\Domain\Event\FeeCharged;
+use BettingGame\Domain\Event\FeeCorrected;
 use BettingGame\Domain\Event\FeePaymentRecorded;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use DateTimeImmutable;
@@ -41,7 +42,8 @@ final class Fee
         private ?DateTimeImmutable $paidAt,
         private ?string $paymentMethod,
         private ?string $bookedBy,
-        private ?string $note
+        private ?string $note,
+        private float $paidAmount = 0.0
     ) {
     }
 
@@ -94,7 +96,8 @@ final class Fee
         ?string $paymentMethod,
         ?string $bookedBy,
         ?string $note,
-        int $version
+        int $version,
+        float $paidAmount = 0.0
     ): self {
         $fee = new self(
             $id,
@@ -106,7 +109,8 @@ final class Fee
             $paidAt,
             $paymentMethod,
             $bookedBy,
-            $note
+            $note,
+            $paidAmount
         );
         $fee->markCommitted($version);
 
@@ -172,6 +176,44 @@ final class Fee
         $this->book(self::PAID, $paidAt, null, $bookedBy, null);
     }
 
+    /**
+     * B-31: the ticket was corrected, and it costs more or less than before.
+     *
+     * What has been paid stays paid. Does it no longer cover the amount, the
+     * fee is open again for the rest; is it more than the amount, the surplus
+     * is credited with the distribution (B-13). A waiver is about the fee and
+     * not about a figure, so it stays one.
+     */
+    public function correct(float $amount, DateTimeImmutable $dueDate): void
+    {
+        $amount = round($amount, 2);
+
+        if ($amount === $this->amount && $dueDate == $this->dueDate) {
+            return;
+        }
+
+        if ($this->status === self::OFFSET) {
+            throw new BusinessRuleViolationException('A fee that was settled with the distribution is final');
+        }
+
+        if ($this->status !== self::WAIVED) {
+            $this->status = $this->paidAmount >= $amount ? self::PAID : self::OPEN;
+        }
+
+        $this->amount = $amount;
+        $this->dueDate = $dueDate;
+        $this->version++;
+
+        $this->recordEvent(new FeeCorrected(
+            (string) $this->id,
+            $this->participantId,
+            $amount,
+            $this->paidAmount,
+            $dueDate->format('Y-m-d'),
+            $this->status
+        ));
+    }
+
     private function settle(
         string $status,
         ?DateTimeImmutable $paidAt,
@@ -203,6 +245,8 @@ final class Fee
         ?string $note
     ): void {
         $this->status = $status;
+        // Whatever had come in before: paid means that nothing is missing
+        $this->paidAmount = $status === self::PAID ? $this->amount : $this->paidAmount;
         $this->paidAt = $paidAt;
         $this->paymentMethod = $paymentMethod;
         $this->bookedBy = $bookedBy;
@@ -243,6 +287,12 @@ final class Fee
     public function amount(): float
     {
         return $this->amount;
+    }
+
+    /** What has come in for it. After a correction (B-31) not always the amount. */
+    public function paidAmount(): float
+    {
+        return $this->paidAmount;
     }
 
     public function dueDate(): DateTimeImmutable

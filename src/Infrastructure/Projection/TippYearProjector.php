@@ -231,11 +231,13 @@ final class TippYearProjector implements Projector
                     $this->db->execute(
                         "
                         INSERT INTO payout_share (
-                            payout_id, participant_id, gross_amount, outstanding_fees, amount, payment_status
-                        ) VALUES (?, ?, ?, ?, ?, 'open')
+                            payout_id, participant_id, gross_amount, outstanding_fees, credited_fees, amount,
+                            payment_status
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'open')
                         ON DUPLICATE KEY UPDATE
                             gross_amount = VALUES(gross_amount),
                             outstanding_fees = VALUES(outstanding_fees),
+                            credited_fees = VALUES(credited_fees),
                             amount = VALUES(amount)
                         ",
                         [
@@ -245,6 +247,8 @@ final class TippYearProjector implements Projector
                             // fees were taken off: there it was all paid out.
                             Row::nullableFloat($share, 'gross_amount') ?? Row::float($share, 'amount'),
                             Row::nullableFloat($share, 'outstanding_fees') ?? 0.0,
+                            // Absent from before a ticket could be corrected
+                            Row::nullableFloat($share, 'credited_fees') ?? 0.0,
                             Row::float($share, 'amount'),
                         ]
                     );

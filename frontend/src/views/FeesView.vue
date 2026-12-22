@@ -128,6 +128,7 @@
               <td>{{ formatDate(fee.periodStart) }} – {{ formatDate(fee.periodEnd) }}</td>
               <td class="numeric">
                 {{ formatAmount(fee.amount) }}
+                <FeeBalance :fee="fee" />
               </td>
               <td>{{ formatDate(fee.dueDate) }}</td>
               <td>
@@ -148,6 +149,7 @@
 
 <script setup>
 import { onMounted, reactive, watch } from 'vue'
+import FeeBalance from '@/components/FeeBalance.vue'
 import ParticipantScope from '@/components/ParticipantScope.vue'
 import TippYearPicker from '@/components/TippYearPicker.vue'
 import api from '@/services/api'

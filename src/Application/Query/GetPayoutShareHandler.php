@@ -56,6 +56,7 @@ final class GetPayoutShareHandler
                 'participantCount' => Row::int($share, 'participant_count'),
                 'grossAmount' => Row::float($share, 'gross_amount'),
                 'outstandingFees' => Row::float($share, 'outstanding_fees'),
+                'creditedFees' => Row::float($share, 'credited_fees'),
                 'amount' => Row::float($share, 'amount'),
                 'provisionalAmount' => null,
                 'paymentStatus' => Row::string($share, 'payment_status'),
@@ -76,6 +77,7 @@ final class GetPayoutShareHandler
             // the share is smaller than what was won, and this is by how much.
             'grossAmount' => $expected['gross_amount'] ?? null,
             'outstandingFees' => $expected['outstanding_fees'] ?? null,
+            'creditedFees' => $expected['credited_fees'] ?? null,
             'amount' => null,
             'provisionalAmount' => $expected['amount'] ?? null,
             'paymentStatus' => null,

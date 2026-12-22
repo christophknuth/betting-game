@@ -103,6 +103,21 @@ final class BetRowRepository extends EventSourcedRepository implements BetRowRep
         return array_map(fn (array $row): BetRow => $this->toAggregate($row), $rows);
     }
 
+    /** @return list<array<string, mixed>> */
+    public function overviewOf(int $betPeriodId): array
+    {
+        return $this->db->fetchAll(
+            '
+            SELECT br.bet_row_id, br.participant_id, p.display_name, br.numbers, br.assigned_at
+            FROM bet_row br
+            JOIN participant p ON p.participant_id = br.participant_id
+            WHERE br.bet_period_id = ?
+            ORDER BY p.display_name, br.bet_row_id
+            ',
+            [$betPeriodId]
+        );
+    }
+
     public function findActiveRowOf(int $participantId, int $tippYearId, DateTimeImmutable $date): ?BetRow
     {
         $row = $this->db->fetchOne(
