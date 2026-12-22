@@ -149,7 +149,8 @@ final class FileCacheTest extends TestCase
             $cache = new BettingGame\Infrastructure\Cache\FileCache($dir);
             $expired = serialize(['value' => 'old', 'expires_at' => 1, 'created_at' => 0]);
             $fresh = str_repeat('x', 200000);
-            time_sleep_until((float) $start);
+            // On a busy machine that moment may have passed already
+            usleep(max(0, (int) (((float) $start - microtime(true)) * 1e6)));
             for ($i = 0; $i < 400; $i++) {
                 file_put_contents($dir . '/' . md5('expired') . '.cache', $expired);
                 $cache->get('expired');
