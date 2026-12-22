@@ -71,6 +71,11 @@ test.describe('authentication and role gating', () => {
     await page.locator('#password').fill('test123')
     await page.locator('#kc-login').click()
 
+    // The page first, the address after it. Keycloak's answer arrives in the
+    // fragment and is cleared before the route is rendered - asked for the
+    // address straight away, this passed in the moment between that and the
+    // router putting the fragment back.
+    await expect(page.getByRole('heading', { name: 'Meine Gebühren' })).toBeVisible()
     await expect(page).toHaveURL(/\/fees$/)
   })
 })
