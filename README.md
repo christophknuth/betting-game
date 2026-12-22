@@ -120,7 +120,7 @@ A rejected unique key is a business rule saying no — not a database error.
 | `GET /participants/{id}/bet-row` | B-01 own bet row |
 | `GET /participants/{id}/memberships` | B-02 own memberships |
 | `GET /participants/{id}/fees` | B-03 own fees |
-| `GET /participants/{id}/payout-share` | B-04 own share of the yearly distribution |
+| `GET /participants/{id}/payout-share` | B-04 own share of the yearly distribution — only for a year one plays or played |
 | `GET /tipp-years/{id}/draws` | B-05 the ticket's winnings per draw — members of that year and the admin only |
 
 Identity comes from the token, never from the path. `Authorization::requireSelf()` rejects
@@ -340,9 +340,9 @@ the full stack.
 | Suite | Scope | Prerequisite |
 |---|---|---|
 | `tests/Unit` | 27 files, 297 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 30 files, 354 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Integration` | 31 files, 362 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-651 test methods, which PHPUnit reports as **685 tests** — a data provider counts each of its
+659 test methods, which PHPUnit reports as **693 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite

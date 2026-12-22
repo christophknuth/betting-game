@@ -6,6 +6,7 @@ namespace BettingGame\Application\Query;
 
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use BettingGame\Domain\Exception\EntityNotFoundException;
+use BettingGame\Domain\Model\TippYear;
 use BettingGame\Domain\Repository\DrawRepositoryInterface;
 use BettingGame\Domain\Repository\TippYearRepositoryInterface;
 use BettingGame\Domain\ValueObject\PayoutShares;
@@ -34,10 +35,12 @@ final class GetPayoutShareHandler
     {
         $tippYear = $query->tippYearId !== null
             ? $this->tippYears->find($query->tippYearId)
-            : $this->tippYears->findCovering($today ?? new DateTimeImmutable());
+            : $this->currentYearOf($query->participantId, $today ?? new DateTimeImmutable());
 
         if ($tippYear === null) {
-            throw new EntityNotFoundException('No such tipp year');
+            throw new EntityNotFoundException(
+                $query->tippYearId !== null ? 'No such tipp year' : 'No membership in the current tipp year'
+            );
         }
 
         $share = $this->tippYears->payoutShareOf($tippYear->id(), $query->participantId);
@@ -78,6 +81,19 @@ final class GetPayoutShareHandler
             'paymentStatus' => null,
             'distributedAt' => null,
         ]);
+    }
+
+    /**
+     * The year today lies in, where the participant plays it.
+     *
+     * Where they do not, that is the same answer as no year at all: they asked
+     * for theirs, and what somebody else's year has won is not part of it.
+     */
+    private function currentYearOf(int $participantId, DateTimeImmutable $today): ?TippYear
+    {
+        $tippYear = $this->tippYears->findCovering($today);
+
+        return $tippYear !== null && $this->tippYears->hasPlayed($tippYear->id(), $participantId) ? $tippYear : null;
     }
 
     /**

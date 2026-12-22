@@ -12,6 +12,8 @@ use BettingGame\Application\Query\GetParticipantFeesHandler;
 use BettingGame\Application\Query\GetParticipantFeesQuery;
 use BettingGame\Application\Query\GetPayoutShareHandler;
 use BettingGame\Application\Query\GetPayoutShareQuery;
+use BettingGame\Domain\Exception\UnauthorizedAccessException;
+use BettingGame\Domain\Repository\TippYearRepositoryInterface;
 use BettingGame\Presentation\Http\Authorization;
 use BettingGame\Presentation\Http\Input;
 use BettingGame\Presentation\Http\JsonResponse;
@@ -33,7 +35,8 @@ final class ParticipantController
         private GetBetRowHandler $betRows,
         private GetMembershipsHandler $memberships,
         private GetParticipantFeesHandler $fees,
-        private GetPayoutShareHandler $payoutShare
+        private GetPayoutShareHandler $payoutShare,
+        private TippYearRepositoryInterface $tippYears
     ) {
     }
 
@@ -86,9 +89,18 @@ final class ParticipantController
         $participantId = Input::pathInt($params, 'participantId');
         Authorization::requireSelf($request, $participantId);
 
+        $tippYearId = $request->queryInt('tippYearId');
+
+        // The path says whose share, the query string which year - and the
+        // answer carries what the whole syndicate won in it. Before the query,
+        // so that an outsider is not told which years exist.
+        if ($tippYearId !== null && !$this->tippYears->hasPlayed($tippYearId, $participantId)) {
+            throw new UnauthorizedAccessException('Only members of this tipp year may see their share of it');
+        }
+
         return JsonResponse::ok(
             $this->payoutShare->handle(
-                new GetPayoutShareQuery($participantId, $request->queryInt('tippYearId'))
+                new GetPayoutShareQuery($participantId, $tippYearId)
             )->toArray()
         );
     }

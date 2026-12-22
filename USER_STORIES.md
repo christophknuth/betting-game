@@ -94,6 +94,7 @@ The period length is therefore a **configuration, not an assumption in code**. T
 - B-01: `404` for as long as no row is assigned to the participant for the running period
 - B-02: contains, per ticket, whether one's own row appeared on it — after joining mid-year it is missing from earlier tickets
 - B-04: `200` with `amount: null` for as long as the yearly distribution has not been recorded — the story only carries substance after B-13
+- B-04: `403` for a tipp year one never played, whether it exists or not — the answer carries what the whole syndicate won in it, which B-05 does not tell an outsider either. An ended membership still opens its year. Without a `tippYearId` it is the year today lies in, and `404` where one does not play that
 - B-05: shows the winnings of the **whole** ticket, not one's own share. The share only comes into being with the distribution
 - B-24: **every** row of the covering ticket, not only the winning ones — a row that hit nothing is a result too, and a list of only the winners would look like a ticket that never carried the others
 - B-24: the numbers are the `TicketRow` snapshot, so a bet row corrected afterwards does not rewrite what took part in the draw
@@ -413,7 +414,7 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 651 test methods (297 unit, 354 integration), which PHPUnit reports as 685 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 659 test methods (297 unit, 362 integration), which PHPUnit reports as 693 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
 | [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 27 paths, 32 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
@@ -571,8 +572,8 @@ one.
 
 ## Tests
 
-651 test methods (297 unit across 27 files, 354 integration across 30 files), which PHPUnit
-reports as 685 tests because a data provider counts each of its data sets. The integration
+659 test methods (297 unit across 27 files, 362 integration across 31 files), which PHPUnit
+reports as 693 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 

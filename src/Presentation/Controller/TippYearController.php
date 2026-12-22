@@ -12,7 +12,6 @@ use BettingGame\Presentation\Http\Authorization;
 use BettingGame\Presentation\Http\Input;
 use BettingGame\Presentation\Http\JsonResponse;
 use BettingGame\Presentation\Http\Request;
-use BettingGame\Support\Row;
 
 /**
  * B-05: the draws of a tipp year and what the ticket won.
@@ -55,10 +54,6 @@ final class TippYearController
      * The administrator passes without being a member - unlike the participant
      * routes, this is also the endpoint their own draws view reads.
      *
-     * Any membership counts, an ended one included: whoever played a year may
-     * still look up how it went. It is the same list B-02 shows them, which is
-     * where the interface takes the years from.
-     *
      * @throws UnauthorizedAccessException
      */
     private function requireMembership(Request $request, int $tippYearId): void
@@ -67,12 +62,8 @@ final class TippYearController
             return;
         }
 
-        foreach ($this->tippYears->membershipsOf(Authorization::participantId($request)) as $membership) {
-            if (Row::int($membership, 'tipp_year_id') === $tippYearId) {
-                return;
-            }
+        if (!$this->tippYears->hasPlayed($tippYearId, Authorization::participantId($request))) {
+            throw new UnauthorizedAccessException('Only members of this tipp year may see its draws');
         }
-
-        throw new UnauthorizedAccessException('Only members of this tipp year may see its draws');
     }
 }
