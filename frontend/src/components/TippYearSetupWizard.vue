@@ -215,8 +215,30 @@
         Nur aufgenommene Teilnehmer bekommen eine Tippreihe und eine Gebühr.
       </p>
 
+      <!-- "None yet" is only true once the API has said so -->
       <div
-        v-if="!participants.length"
+        v-if="participantsError"
+        class="state error"
+      >
+        <strong>Die Teilnehmer konnten nicht geladen werden.</strong> {{ participantsError }}
+        <button
+          class="btn-link"
+          type="button"
+          @click="$emit('reload-participants')"
+        >
+          Erneut laden
+        </button>
+      </div>
+
+      <div
+        v-else-if="participantsLoading"
+        class="state loading"
+      >
+        Teilnehmer werden geladen …
+      </div>
+
+      <div
+        v-else-if="!participants.length"
         class="state empty"
       >
         Es gibt noch keine Teilnehmer. Unter <strong>Teilnehmer</strong> lassen sich welche
@@ -357,12 +379,15 @@ import { beginsInDecember, suggestedTippYear } from '@/support/tippYearSuggestio
 
 const props = defineProps({
   participants: { type: Array, default: () => [] },
+  participantsLoading: { type: Boolean, default: false },
+  /** Why the list could not be loaded, or null. */
+  participantsError: { type: String, default: null },
   runningYear: { type: Object, default: null },
   /** Every year there is, to suggest the one after them. */
   years: { type: Array, default: () => [] }
 })
 
-const emit = defineEmits(['finished', 'cancel'])
+const emit = defineEmits(['finished', 'cancel', 'reload-participants'])
 
 const STEP_LABELS = ['Eckdaten', 'Perioden', 'Teilnehmer', 'Start']
 

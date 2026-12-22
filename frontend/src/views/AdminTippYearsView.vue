@@ -28,10 +28,13 @@
   <TippYearSetupWizard
     v-if="wizardOpen"
     :participants="participants"
+    :participants-loading="people.loading"
+    :participants-error="people.error"
     :running-year="runningYear"
     :years="tippYears"
     @finished="finishWizard"
     @cancel="wizardOpen = false"
+    @reload-participants="loadParticipants"
   />
 
   <!--
@@ -265,6 +268,10 @@ const counted = value => tippYears.value.filter(matcher(value)).length
 
 const loadYears = () => years.load(() => api.admin.getTippYears())
 
+// The wizard offers these for the new year's members, so only the ones still
+// playing (B-25) - B-11 refuses the others anyway.
+const loadParticipants = () => people.load(() => api.admin.getParticipants('active'))
+
 // --- B-18: Statuswechsel ---
 
 /**
@@ -322,9 +329,7 @@ function finishWizard(tippYearId) {
 
 onMounted(() => {
   loadYears()
-  // The wizard offers these for the new year's members, so only the ones still
-  // playing (B-25) - B-11 refuses the others anyway.
-  people.load(() => api.admin.getParticipants('active'))
+  loadParticipants()
 })
 </script>
 

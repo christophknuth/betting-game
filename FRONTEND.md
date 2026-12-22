@@ -679,6 +679,7 @@ implementation:
 | `components/TippYearSetupWizard.spec.js` | The next December-to-November year is filled in, another beginning gets a hint, and the new year can be planned as the successor of the running one |
 | `support/tippYearSuggestion.spec.js` | The year after the last one there is, or the one today lies in |
 | `components/PayoutCorrection.spec.js` | B-29: no correction without a reason, and a refused one leaves the text where it is. The fees the distribution settled are offered in case one had been paid, and such a payment needs its day |
+| `views/AdminTippYearsView.spec.js` | B-11 in the wizard: a list of participants that failed to load, or is still loading, is not reported as "there are none yet", and can be loaded again |
 | `views/AdminFeesView.spec.js` | B-13: a fee the distribution settled is marked as that and offers no payment |
 | `components/DrawFields.spec.js` | B-08/B-28: the three fields a draw is, shared by entry and correction — what is already entered is shown, the ids are prefixed so two draws can be open at once, and a change is reported rather than written into the draw |
 | `components/ParticipantScope.spec.js` | Who the token is: the slot renders for a claim and for an account E1-01 resolved without one; without a participant the note offers the registration, or reports that one is pending — and the realm diagnosis stays in the console |
