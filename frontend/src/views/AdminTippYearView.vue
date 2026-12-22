@@ -171,7 +171,7 @@
               min="0"
               max="9"
             >
-            <span class="hint">aus der Losnummer, gilt für alle Reihen</span>
+            <span class="hint">letzte Ziffer der Losnummer; darf leer bleiben, wenn die eingetragen ist</span>
           </div>
           <div class="field">
             <label for="t-ref">Losnummer / Referenz</label>

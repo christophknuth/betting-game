@@ -173,7 +173,7 @@ A rejected unique key is a business rule saying no — not a database error.
 ## 4. Directory structure
 
 ```
-src/                              194 files, one class per file
+src/                              197 files, one class per file
 ├── Domain/                       THE CORE — no outward dependencies
 │   ├── Model/                    aggregates: TippYear, BetPeriod, BetRow, Ticket,
 │   │                             Draw, Fee, Participant + the RecordsEvents trait
@@ -185,7 +185,7 @@ src/                              194 files, one class per file
 │   └── Exception/                the exception hierarchy under DomainException
 ├── Application/
 │   ├── Command/                  16 commands + handlers, CommandResult, Transaction
-│   ├── Query/                    12 queries + handlers, QueryResult
+│   ├── Query/                    13 queries + handlers, QueryResult
 │   └── Projection/               ProjectionManager, Projector, ProjectionStatus
 ├── Infrastructure/
 │   ├── Auth/                     TokenVerifier, JwkSet, KeycloakKeys, AuthMiddleware
@@ -361,12 +361,12 @@ class belongs to. No comments that restate the signature.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 283 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
-| `tests/Integration` | 28 files, 298 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 27 files, 290 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
+| `tests/Integration` | 29 files, 317 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-581 test methods in total — **PHPUnit reports 615 tests**, because a data provider counts
+607 test methods in total — **PHPUnit reports 641 tests**, because a data provider counts
 each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 615 from the run
+`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 641 from the run
 itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
 are not counted as files here.
 
@@ -459,6 +459,12 @@ tables, a route without the `command` flag, a controller method with
   without anything having been distributed. Whoever needs to know whether money was shared
   out asks `findPayout()`. From then on the year's winnings change only through
   `CorrectPayoutHandler` (B-29), together with the shares.
+- **Dates come in through `Input::date()`**, never through `Input::string()`. The handlers hand
+  the text to `DateTimeImmutable`, which throws on nonsense — a `500` for a typo — and turns 30
+  February into 2 March without a word.
+- **Required, not defaulted, where the container has to fill it in.** PHP-DI passes over an
+  optional constructor parameter. `PdoEventStore` would then have asked a `CommandContext` of its
+  own while the Kernel filled another, and every test with hand-made wiring would have been green.
 - **A rebuild reaches downwards.** Read models hang together through `ON DELETE CASCADE`
   (emptying `participant` empties `membership`, `bet_row`, `fee`). A rebuild rebuilds the
   dependent projections along with it.

@@ -8,6 +8,7 @@ use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use BettingGame\Domain\Exception\EntityNotFoundException;
 use BettingGame\Domain\Repository\ParticipantRepositoryInterface;
 use BettingGame\Domain\Repository\TippYearRepositoryInterface;
+use DateTimeImmutable;
 
 final class AddMemberHandler
 {
@@ -52,7 +53,10 @@ final class AddMemberHandler
             );
         }
 
-        $tippYear->addMember($command->participantId);
+        $tippYear->addMember(
+            $command->participantId,
+            $command->joinedAt === null ? null : new DateTimeImmutable($command->joinedAt)
+        );
         $this->tippYears->save($tippYear);
 
         return CommandResult::accepted($command->participantId, 'Member added');

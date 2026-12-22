@@ -338,10 +338,10 @@ the full stack.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 283 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 28 files, 298 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 27 files, 290 test methods — domain logic, value objects, JWT, HTTP helpers | none |
+| `tests/Integration` | 29 files, 317 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-581 test methods, which PHPUnit reports as **615 tests** — a data provider counts each of its
+607 test methods, which PHPUnit reports as **641 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite
@@ -350,7 +350,7 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 
 - **PHPStan level 10** on `src`, clean (`phpstan.neon`, `treatPhpDocTypesAsCertain: false`)
 - **PSR-12**, `declare(strict_types=1);` in every file
-- 194 files under `src/`, one class per file
+- 197 files under `src/`, one class per file
 
 ## Dependencies
 

@@ -193,6 +193,51 @@ final class TicketTest extends TestCase
         $this->submit(tippYear: DateRange::fromStrings('2026-03-02', '2026-12-31'));
     }
 
+    /**
+     * @param int|null $superzahl what was typed in next to it
+     */
+    private function submitWithReference(string $reference, ?int $superzahl): Ticket
+    {
+        return Ticket::submit(
+            1,
+            5,
+            new DateTimeImmutable('2026-03-01'),
+            new DrawSchedule(4, DrawSchedule::BOTH),
+            DateRange::fromStrings('2026-01-01', '2026-12-31'),
+            1.20,
+            $this->rows(1),
+            $superzahl === null ? null : new Superzahl($superzahl),
+            $reference
+        );
+    }
+
+    /** B-26: the Superzahl is the last digit of the Losnummer - it is printed there. */
+    public function testASuperzahlThatContradictsTheLosnummerIsRefused(): void
+    {
+        $this->expectException(BusinessRuleViolationException::class);
+        $this->expectExceptionMessage('The Superzahl of ticket number 1234567 is 7, not 3');
+
+        $this->submitWithReference('1234567', 3);
+    }
+
+    public function testTheSuperzahlFollowsFromTheLosnummerWhereItIsLeftOut(): void
+    {
+        self::assertSame(7, $this->submitWithReference('1234567', null)->superzahl()?->value());
+        self::assertSame(0, $this->submitWithReference('1 234 560', null)->superzahl()?->value(), 'as printed');
+    }
+
+    public function testAMatchingSuperzahlIsFine(): void
+    {
+        self::assertSame(7, $this->submitWithReference('1234567', 7)->superzahl()?->value());
+    }
+
+    /** The field takes any reference, and only a Losnummer says anything about a Superzahl. */
+    public function testAnyOtherReferenceIsLeftAlone(): void
+    {
+        self::assertSame(3, $this->submitWithReference('LOT-2026-01', 3)->superzahl()?->value());
+        self::assertNull($this->submitWithReference('LOT-2026-01', null)->superzahl());
+    }
+
     public function testASubmittedTicketIsMarkedSubmitted(): void
     {
         self::assertSame(Ticket::SUBMITTED, $this->submit()->status());

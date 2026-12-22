@@ -77,6 +77,22 @@ final class Ticket
             throw new BusinessRuleViolationException('A processing fee cannot be negative');
         }
 
+        // B-26: the slip has one Superzahl, printed as the last digit of its
+        // Losnummer. Typed in differently, every class "+ Superzahl" would be
+        // evaluated against a number that is not on the ticket.
+        $printed = $lotteryReference === null ? null : Superzahl::fromLosnummer($lotteryReference);
+
+        if ($printed !== null && $superzahl !== null && !$printed->equals($superzahl)) {
+            throw new BusinessRuleViolationException(sprintf(
+                'The Superzahl of ticket number %s is %d, not %d',
+                $lotteryReference,
+                $printed->value(),
+                $superzahl->value()
+            ));
+        }
+
+        $superzahl ??= $printed;
+
         // Neither of these is a number anyone hands in: the Laufzeit and the
         // chosen draw days decide them, and the schedule has already refused
         // anything that would leave the ticket without a draw or without a
