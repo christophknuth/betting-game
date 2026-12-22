@@ -6,6 +6,7 @@ namespace BettingGame\Tests\Integration\Application;
 
 use BettingGame\Application\Command\AddMemberCommand;
 use BettingGame\Application\Command\AssignBetRowCommand;
+use BettingGame\Application\Command\AssignSuccessorCommand;
 use BettingGame\Application\Command\CorrectPayoutCommand;
 use BettingGame\Application\Command\CreateBetPeriodCommand;
 use BettingGame\Application\Command\CreateTippYearCommand;
@@ -148,6 +149,12 @@ final class ProjectionRebuildTest extends ApplicationTestCase
         $this->recordFeePayment()->handle(
             new RecordFeePaymentCommand($fees[1]->id(), Fee::WAIVED, null, null, 'hardship', 'admin')
         );
+
+        // B-19: the year after it, so the log has a successor to replay
+        $after = $this->createTippYear()->handle(
+            new CreateTippYearCommand('Tippjahr 2027', '2027-01-01', '2027-12-31', 1.20)
+        );
+        $this->assignSuccessor()->handle(new AssignSuccessorCommand($tippYearId, $after->resourceId));
 
         $this->evaluateRemainingDraws($tippYearId);
         $this->closeTippYear($tippYearId);

@@ -7,6 +7,7 @@ namespace BettingGame\Domain\Model;
 use BettingGame\Domain\Event\MemberAdded;
 use BettingGame\Domain\Event\PayoutCorrected;
 use BettingGame\Domain\Event\PayoutDistributed;
+use BettingGame\Domain\Event\SuccessorAssigned;
 use BettingGame\Domain\Event\TippYearCreated;
 use BettingGame\Domain\Event\TippYearStatusChanged;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
@@ -36,7 +37,8 @@ final class TippYear
         private TippYearStatus $status,
         private float $ticketCostPerRow,
         private ProcessingFees $processingFees,
-        private DateTimeImmutable $createdAt
+        private DateTimeImmutable $createdAt,
+        private ?int $successorId = null
     ) {
     }
 
@@ -94,7 +96,8 @@ final class TippYear
         float $ticketCostPerRow,
         ProcessingFees $processingFees,
         DateTimeImmutable $createdAt,
-        int $version
+        int $version,
+        ?int $successorId = null
     ): self {
         $year = new self(
             $id,
@@ -104,7 +107,8 @@ final class TippYear
             $status,
             $ticketCostPerRow,
             $processingFees,
-            $createdAt
+            $createdAt,
+            $successorId
         );
         $year->markCommitted($version);
 
@@ -176,6 +180,72 @@ final class TippYear
     public function close(): void
     {
         $this->changeStatusTo(new TippYearStatus(TippYearStatus::CLOSED));
+    }
+
+    /**
+     * B-19: which year runs next, or null for none.
+     *
+     * Free to change until the change has been made. Then it is no plan any
+     * more but what happened, and it is over with the successor leaving
+     * `planned`.
+     *
+     * That a year follows at most one other is not decided here - it spans
+     * aggregates, like "only one runs", and belongs to a unique key as well.
+     *
+     * @param self|null $current the successor so far
+     */
+    public function assignSuccessor(?self $successor, ?self $current): void
+    {
+        if ($successor === null && $current === null) {
+            throw new BusinessRuleViolationException('This tipp year has no successor');
+        }
+
+        if ($current !== null && !$current->status->isPlanned()) {
+            throw new BusinessRuleViolationException(
+                sprintf('The change to %s has already happened', $current->name)
+            );
+        }
+
+        if ($successor !== null) {
+            $this->assertCanBeFollowedBy($successor);
+        }
+
+        $this->successorId = $successor?->id;
+        $this->version++;
+
+        $this->recordEvent(new SuccessorAssigned((string) $this->id, $successor?->id, $current?->id));
+    }
+
+    private function assertCanBeFollowedBy(self $successor): void
+    {
+        if ($successor->id === $this->id) {
+            throw new BusinessRuleViolationException('A tipp year cannot follow itself');
+        }
+
+        if ($successor->id === $this->successorId) {
+            throw new BusinessRuleViolationException(sprintf('%s already is the successor', $successor->name));
+        }
+
+        if (!$successor->status->isPlanned()) {
+            throw new BusinessRuleViolationException(sprintf(
+                'Only a planned tipp year can follow another one, this one is %s',
+                $successor->status->value()
+            ));
+        }
+
+        if ($successor->startDate <= $this->endDate) {
+            throw new BusinessRuleViolationException(sprintf(
+                'The successor has to begin after %s, it begins on %s',
+                $this->endDate->format('Y-m-d'),
+                $successor->startDate->format('Y-m-d')
+            ));
+        }
+    }
+
+    /** B-20: its last day is behind us. That day itself still belongs to it. */
+    public function isOver(DateTimeImmutable $today): bool
+    {
+        return $this->endDate < $today->setTime(0, 0);
     }
 
     /**
@@ -364,6 +434,11 @@ final class TippYear
     public function ticketCostPerRow(): float
     {
         return $this->ticketCostPerRow;
+    }
+
+    public function successorId(): ?int
+    {
+        return $this->successorId;
     }
 
     public function createdAt(): DateTimeImmutable

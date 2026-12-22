@@ -54,6 +54,37 @@ services:
     networks:
       - betting-game
 
+  # B-20: ends an expired tipp year and starts its successor. The same image as
+  # the application, with a loop in place of the server - every hour, and after
+  # a failure within a minute. Exactly one of these is enough; a second one does
+  # no harm, the database decides which of them makes the change.
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: betting-game:latest
+    init: true
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: ${DB_DATABASE:-betting_game}
+      DB_USERNAME: ${DB_USERNAME:?set DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      # `app` migrates, and this waits for it
+      MIGRATE_ON_START: "0"
+    command: ["sh", "-c", "while :; do php bin/turn-of-year && sleep 3600 || sleep 60; done"]
+    # The image's own check asks the web server, and there is none here
+    healthcheck:
+      disable: true
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - betting-game
+
   db:
     image: mariadb:11.4
     restart: unless-stopped

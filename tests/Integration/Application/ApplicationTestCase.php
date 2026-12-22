@@ -6,6 +6,7 @@ namespace BettingGame\Tests\Integration\Application;
 
 use BettingGame\Application\Command\AddMemberHandler;
 use BettingGame\Application\Command\AssignBetRowHandler;
+use BettingGame\Application\Command\AssignSuccessorHandler;
 use BettingGame\Application\Command\BookDrawWinnings;
 use BettingGame\Application\Command\ChangeParticipantStatusHandler;
 use BettingGame\Application\Command\ChangeTippYearStatusCommand;
@@ -234,6 +235,11 @@ abstract class ApplicationTestCase extends IntegrationTestCase
     protected function changeTippYearStatusHandler(): ChangeTippYearStatusHandler
     {
         return new ChangeTippYearStatusHandler($this->tippYears);
+    }
+
+    protected function assignSuccessor(): AssignSuccessorHandler
+    {
+        return new AssignSuccessorHandler($this->tippYears);
     }
 
     // --- Queries ---

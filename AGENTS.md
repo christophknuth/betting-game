@@ -173,18 +173,18 @@ A rejected unique key is a business rule saying no — not a database error.
 ## 4. Directory structure
 
 ```
-src/                              197 files, one class per file
+src/                              205 files, one class per file
 ├── Domain/                       THE CORE — no outward dependencies
 │   ├── Model/                    aggregates: TippYear, BetPeriod, BetRow, Ticket,
 │   │                             Draw, Fee, Participant + the RecordsEvents trait
 │   ├── ValueObject/              LottoNumbers, Superzahl, DateRange, EvenSplit, DrawSchedule,
 │   │                             WinningClass, TippYearStatus, ParticipantStatus, DisplayName, …
-│   ├── Event/                    DomainEvent + 18 concrete events
+│   ├── Event/                    DomainEvent + 19 concrete events
 │   ├── Repository/               repository interfaces + RecordedEvent
 │   ├── Service/                  WinningsDistribution (used by the handler AND the projector)
 │   └── Exception/                the exception hierarchy under DomainException
 ├── Application/
-│   ├── Command/                  16 commands + handlers, CommandResult, Transaction
+│   ├── Command/                  18 commands + handlers, CommandResult, Transaction
 │   ├── Query/                    13 queries + handlers, QueryResult
 │   └── Projection/               ProjectionManager, Projector, ProjectionStatus
 ├── Infrastructure/
@@ -200,10 +200,12 @@ src/                              197 files, one class per file
 │   ├── Controller/               9 controllers
 │   ├── Http/                     Kernel, Request, JsonResponse, Input, Authorization,
 │   │                             ErrorMapper
-│   └── Router/                   Router (FastRoute)
+│   ├── Router/                   Router (FastRoute)
+│   └── Console/                  TurnOfYearRun (B-20) — a command that no request brings
 └── Support/                      Row (typed access to DB rows), SchemaOutOfDateException
 
 bin/migrate                       applies database/migrations/ (part of a version switch)
+bin/turn-of-year                  B-20: ends an expired year, starts its successor (hourly)
 tests/Unit/                       without a database
 tests/Integration/                needs MariaDB, otherwise skips itself
 config/config.php                 all values from environment variables
@@ -361,12 +363,12 @@ class belongs to. No comments that restate the signature.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 290 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
-| `tests/Integration` | 29 files, 317 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 27 files, 297 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
+| `tests/Integration` | 30 files, 354 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-607 test methods in total — **PHPUnit reports 641 tests**, because a data provider counts
+651 test methods in total — **PHPUnit reports 685 tests**, because a data provider counts
 each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 641 from the run
+`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 685 from the run
 itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
 are not counted as files here.
 
@@ -522,6 +524,9 @@ tables, a route without the `command` flag, a controller method with
   `ChangeTippYearStatusHandler` checks it for the error message, but the decision is made by
   the unique key on `tipp_year.running_marker` — a generated column that is `NULL` outside
   `running`, because equal `NULL`s do not collide in a unique key.
+- **The `scheduler` container works on the development database too.** A running tipp year whose
+  end lies in the past is `closed` within the hour (B-20). Whoever sets one up by hand to try
+  something out has to expect that; `docker-compose stop scheduler` keeps it as it is.
 - **Volumes survive every schema and realm change.** The same pitfall twice, hit twice on
   2026-07-29:
 

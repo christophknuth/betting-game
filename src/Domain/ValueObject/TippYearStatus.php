@@ -43,6 +43,11 @@ final class TippYearStatus
         return $this->value;
     }
 
+    public function isPlanned(): bool
+    {
+        return $this->value === self::PLANNED;
+    }
+
     public function isRunning(): bool
     {
         return $this->value === self::RUNNING;

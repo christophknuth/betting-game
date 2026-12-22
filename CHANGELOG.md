@@ -6,6 +6,35 @@ what was changed when, and why.
 
 ---
 
+## The turn of the year makes itself (2026-12-22)
+
+B-19 and B-20, the last two stories of the base version. An administrator settles which planned
+year follows the running one; once that one's last day is over, `bin/turn-of-year` closes it and
+starts the successor. A `scheduler` container runs it every hour (migration `0008`).
+
+It closes and starts, nothing else: the distribution stays a decision somebody makes. A successor
+without bet periods waits until it has some, a year without a successor is closed and followed by
+nothing. Both halves are one transaction, and of several runs at once the database lets one
+through. The history names `system:turn-of-year` where an administrator's name would be.
+
+The form for a new year now suggests the next one from December to November, the syndicate's year,
+and gives a hint where another beginning is chosen.
+
+**The production image could not run it at first**: APCu is off on the command line, and PHP-DI's
+definition cache refuses to work without it. `apc.enable_cli` is on there now.
+
+### Two faults found on the way
+
+**The login code stayed in the address bar.** Keycloak's answer was cleared from the fragment and
+written back by the router, which had read the address before. After every login — and one E2E
+test failed now and then, because it only passed in the moment between the two.
+
+**Two requests at once could spoil an answer.** Both found the same expired cache file and
+deleted it; the second got a PHP warning, which in development ended up in front of its JSON, and
+a list came up empty. A file could also be read half written. `FileCache` moves it into place now.
+
+---
+
 ## A distribution ends every open payment (2026-12-22)
 
 A fee taken off a share stayed `open`. The list went on asking for it, and whoever paid would

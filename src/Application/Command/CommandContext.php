@@ -13,9 +13,9 @@ namespace BettingGame\Application\Command;
  * would put them into signatures that have no use for them. They are the
  * circumstances of a write and not part of it, so the event store asks here.
  *
- * Empty outside a command. A caller that does not come over HTTP - a scheduled
- * run, B-20 - announces itself the same way, which is what will tell its
- * events from an administrator's.
+ * Empty outside a command. A caller that does not come over HTTP - the
+ * scheduled run of B-20 - announces itself the same way, which is what tells
+ * its events from an administrator's.
  */
 final class CommandContext
 {

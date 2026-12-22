@@ -21,6 +21,7 @@ use BettingGame\Domain\Event\ParticipantRenamed;
 use BettingGame\Domain\Event\ParticipantStatusChanged;
 use BettingGame\Domain\Event\PayoutCorrected;
 use BettingGame\Domain\Event\PayoutDistributed;
+use BettingGame\Domain\Event\SuccessorAssigned;
 use BettingGame\Domain\Event\TicketSubmitted;
 use BettingGame\Domain\Event\TippYearCreated;
 use BettingGame\Domain\Event\TippYearStatusChanged;
@@ -393,6 +394,15 @@ final class PdoEventStore implements EventStoreInterface
                 Row::string($eventData, 'tipp_year_id'),
                 Row::string($eventData, 'from_status'),
                 Row::string($eventData, 'to_status'),
+                $domainEventId,
+                $occurredAt,
+                $causationId,
+                $correlationId
+            ),
+            'tipp_year.successor_assigned' => new SuccessorAssigned(
+                Row::string($eventData, 'tipp_year_id'),
+                Row::nullableInt($eventData, 'successor_id'),
+                Row::nullableInt($eventData, 'previous_successor_id'),
                 $domainEventId,
                 $occurredAt,
                 $causationId,

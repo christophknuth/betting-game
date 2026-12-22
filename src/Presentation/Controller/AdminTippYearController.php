@@ -6,6 +6,8 @@ namespace BettingGame\Presentation\Controller;
 
 use BettingGame\Application\Command\AddMemberCommand;
 use BettingGame\Application\Command\AddMemberHandler;
+use BettingGame\Application\Command\AssignSuccessorCommand;
+use BettingGame\Application\Command\AssignSuccessorHandler;
 use BettingGame\Application\Command\ChangeTippYearStatusCommand;
 use BettingGame\Application\Command\ChangeTippYearStatusHandler;
 use BettingGame\Application\Command\CorrectPayoutCommand;
@@ -35,7 +37,7 @@ use BettingGame\Presentation\Http\WinningsInput;
 
 /**
  * The tipp year and everything the administrator sets up around it:
- * B-10, B-14, B-11, B-12, B-13, B-18 and B-29.
+ * B-10, B-14, B-11, B-12, B-13, B-18, B-19 and B-29.
  */
 final class AdminTippYearController
 {
@@ -47,6 +49,7 @@ final class AdminTippYearController
         private DistributePayoutHandler $distributePayout,
         private CorrectPayoutHandler $correctPayout,
         private ChangeTippYearStatusHandler $changeTippYearStatus,
+        private AssignSuccessorHandler $assignSuccessor,
         private GetTippYearsHandler $tippYears,
         private GetBetPeriodsHandler $betPeriods,
         private GetPayoutHandler $payout
@@ -66,6 +69,21 @@ final class AdminTippYearController
             $this->changeTippYearStatus->handle(new ChangeTippYearStatusCommand(
                 Input::pathInt($params, 'tippYearId'),
                 Input::string($body, 'status')
+            ))->toArray()
+        );
+    }
+
+    /**
+     * B-19
+     *
+     * @param array<string, string> $params
+     */
+    public function assignSuccessor(Request $request, array $params): JsonResponse
+    {
+        return JsonResponse::accepted(
+            $this->assignSuccessor->handle(new AssignSuccessorCommand(
+                Input::pathInt($params, 'tippYearId'),
+                Input::intOrNull($request->jsonBody(), 'successorId')
             ))->toArray()
         );
     }

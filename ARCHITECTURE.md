@@ -3,8 +3,8 @@
 How the application is built, and why. The domain is in
 [USER_STORIES.md](USER_STORIES.md), the working guide in [AGENTS.md](AGENTS.md).
 
-State: expansion stage base, fully implemented — 28 domain stories, 4 operations stories,
-32 routes.
+State: expansion stage base, fully implemented — 29 domain stories, 4 operations stories,
+33 routes.
 
 ---
 
@@ -108,6 +108,11 @@ in the [CommandContext](src/Application/Command/CommandContext.php), and the eve
 `causation_id` and `issued_by` from there — handlers, aggregates and repositories in between
 have no use for either.
 
+One command does not come over HTTP: `bin/turn-of-year` (B-20). It goes through
+[TurnOfYearRun](src/Presentation/Console/TurnOfYearRun.php), the Kernel's counterpart for the
+command line, which writes the same command log and signs as `system:turn-of-year`. Several runs
+at once are decided by the year's version and the unique key on the running year, not by a lock.
+
 ### Read path
 
 Query handlers read the projection tables directly. No events, no reconstruction, no joins
@@ -172,7 +177,7 @@ useful nonetheless — that is where a retry looks up what the first attempt pro
 
 ## 4. Class map
 
-197 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
+205 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
 The namespace root is historically `BettingGame\`, despite the lotto domain.
 
 ### Domain (`src/Domain/`)
@@ -181,7 +186,7 @@ The namespace root is historically `BettingGame\`, despite the lotto domain.
 |---|---|
 | `Model/` | 7 aggregates — `TippYear`, `BetPeriod`, `BetRow`, `Ticket`, `Draw`, `Fee`, `Participant` — plus the trait `RecordsEvents` |
 | `ValueObject/` | `LottoNumbers`, `Superzahl`, `DateRange`, `EvenSplit`, `WinningClass`, `TippYearStatus`, `ParticipantId`, `Email`, `DisplayName` |
-| `Event/` | `DomainEvent` + 18 concrete events |
+| `Event/` | `DomainEvent` + 19 concrete events |
 | `Repository/` | 10 interfaces + `RecordedEvent` |
 | `Service/` | `WinningsDistribution` |
 | `Exception/` | 7 classes under `DomainException` |
@@ -224,7 +229,7 @@ live in the schema, not in code. Without it the application layer would have to 
 
 | Directory | Contents |
 |---|---|
-| `Command/` | 9 commands + handlers, `CommandResult` |
+| `Command/` | 18 commands + handlers, `CommandResult`, `CommandContext`, `Transaction` |
 | `Query/` | 10 queries + handlers, `QueryResult` |
 | `Projection/` | `ProjectionManager`, `Projector`, `ProjectionStatus` |
 
@@ -241,6 +246,7 @@ throw domain exceptions.
 | B-10 / B-14 | `CreateTippYear`, `CreateBetPeriod` | `GetTippYears`, `GetBetPeriods` |
 | B-11 … B-13 | `AddMember`, `SubmitTicket`, `DistributePayout` | — |
 | B-29 | `CorrectPayout` | — |
+| B-19 / B-20 | `AssignSuccessor`, `TurnOfYear` | — |
 | OPS-01 / OPS-03 | — | `GetCommandStatus`, `GetAuditTrail` |
 
 ### Infrastructure (`src/Infrastructure/`)

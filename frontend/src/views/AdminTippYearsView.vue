@@ -29,6 +29,7 @@
     v-if="wizardOpen"
     :participants="participants"
     :running-year="runningYear"
+    :years="tippYears"
     @finished="finishWizard"
     @cancel="wizardOpen = false"
   />
@@ -203,7 +204,9 @@
       <p class="state note">
         <strong>Laufen darf immer nur ein Tippjahr.</strong> Nur ein laufendes nimmt
         Tippscheine an, ausgeschüttet wird nur aus einem abgeschlossenen. Der Status lässt
-        sich jederzeit auch zurücksetzen. <strong>Aktuell</strong> zeigt alles, was noch
+        sich jederzeit auch zurücksetzen. Am Tag nach seinem Ende wird ein laufendes Jahr
+        automatisch abgeschlossen und sein Nachfolger gestartet, wenn einer festgelegt
+        ist. <strong>Aktuell</strong> zeigt alles, was noch
         etwas braucht — auch ein abgeschlossenes Jahr, solange die Ausschüttung fehlt.
       </p>
     </template>

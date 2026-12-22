@@ -33,6 +33,36 @@ services:
     networks:
       - betting-game-network
 
+  # B-20: ends an expired tipp year and starts its successor.
+  #
+  # A loop rather than cron: one line to run, its output is the container's log,
+  # and nothing needs root. Every hour, so that a missed run costs an hour; after
+  # a failure within a minute - on the first start the database is still coming
+  # up and `php` has yet to migrate it.
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.php
+    container_name: betting-game-scheduler
+    init: true
+    restart: unless-stopped
+    volumes:
+      - .:/var/www/html
+    environment:
+      - APP_ENV=development
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_DATABASE=betting_game
+      - DB_USERNAME=root
+      - DB_PASSWORD=secret
+      # The php container does that
+      - MIGRATE_ON_START=0
+    command: ["sh", "-c", "while :; do php bin/turn-of-year && sleep 3600 || sleep 60; done"]
+    depends_on:
+      - php
+    networks:
+      - betting-game-network
+
   caddy:
     image: caddy:2.11-alpine
     container_name: betting-game-caddy

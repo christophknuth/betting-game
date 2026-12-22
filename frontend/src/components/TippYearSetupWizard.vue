@@ -76,8 +76,15 @@
         </div>
       </div>
 
+      <p
+        v-if="draft.startDate && !beginsInDecember(draft.startDate)"
+        class="state warning"
+      >
+        <strong>Dieses Tippjahr beginnt nicht im Dezember.</strong> Das ist möglich, aber
+        unüblich — bitte den Beginn prüfen.
+      </p>
       <p class="state note">
-        Der Zeitraum ist frei wählbar und muss kein Kalenderjahr sein. Das Entgelt fällt
+        Vorgeschlagen ist das nächste Jahr von Dezember bis November. Das Entgelt fällt
         <strong>einmal je Tippschein</strong> an, nicht je Reihe — welcher der beiden Sätze
         gilt, entscheidet die Laufzeit des jeweiligen Scheins. Wer keines zahlt, lässt beide
         auf 0.
@@ -292,6 +299,10 @@
         <strong>{{ blockingYear.name }} läuft bereits.</strong> Es darf immer nur ein Tippjahr
         laufen, deshalb müsste dieses erst geschlossen werden. Das Tippjahr bleibt so lange
         auf <em>geplant</em> — starten lässt es sich später jederzeit.
+        <template v-if="canFollow">
+          Als <strong>Nachfolger</strong> eingeplant startet es von selbst, sobald
+          {{ blockingYear.name }} vorbei ist.
+        </template>
       </p>
       <p
         v-else
@@ -310,6 +321,16 @@
           Ohne Start beenden
         </button>
         <button
+          v-if="canFollow"
+          class="btn-primary"
+          :disabled="planCmd.pending"
+          type="button"
+          @click="planAsSuccessor"
+        >
+          {{ planCmd.pending ? 'Wird eingeplant …' : 'Als Nachfolger einplanen' }}
+        </button>
+        <button
+          v-else
           class="btn-primary"
           :disabled="!!blockingYear || startCmd.pending"
           type="button"
@@ -319,6 +340,7 @@
         </button>
       </div>
       <CommandFeedback :command="startCmd" />
+      <CommandFeedback :command="planCmd" />
     </div>
   </div>
 </template>
@@ -331,10 +353,13 @@ import api from '@/services/api'
 import { useBatch, useCommand } from '@/composables/useCommand'
 import { PERIOD_TEMPLATES, generateBetPeriods } from '@/support/betPeriods'
 import { formatDate } from '@/support/format'
+import { beginsInDecember, suggestedTippYear } from '@/support/tippYearSuggestion'
 
 const props = defineProps({
   participants: { type: Array, default: () => [] },
-  runningYear: { type: Object, default: null }
+  runningYear: { type: Object, default: null },
+  /** Every year there is, to suggest the one after them. */
+  years: { type: Array, default: () => [] }
 })
 
 const emit = defineEmits(['finished', 'cancel'])
@@ -345,9 +370,7 @@ const step = ref(1)
 const createdYear = ref(null)
 
 const draft = reactive({
-  name: '',
-  startDate: '',
-  endDate: '',
+  ...suggestedTippYear(props.years, new Date().toISOString().slice(0, 10)),
   ticketCostPerRow: 1.2,
   processingFeeSingleWeek: 0.6,
   processingFeeMultiWeek: 1.0
@@ -360,6 +383,7 @@ const memberCount = ref(0)
 
 const yearCmd = useCommand()
 const startCmd = useCommand()
+const planCmd = useCommand()
 const periodBatch = useBatch()
 const memberBatch = useBatch()
 
@@ -367,6 +391,15 @@ const memberBatch = useBatch()
 // why the button is disabled - the unique key on tipp_year.running_marker is
 // what actually decides.
 const blockingYear = computed(() => props.runningYear)
+
+// B-19: the usual case - the new year is the one after the year that is
+// running. Offered only where the API would accept it.
+const canFollow = computed(() =>
+  props.runningYear !== null &&
+  props.runningYear.successorId === null &&
+  createdYear.value !== null &&
+  createdYear.value.startDate > props.runningYear.endDate
+)
 
 const preview = computed(() => {
   if (!createdYear.value) {
@@ -451,6 +484,16 @@ async function addMembers() {
 
   if (finished) {
     step.value = 4
+  }
+}
+
+async function planAsSuccessor() {
+  const accepted = await planCmd.run(key => api.admin.assignSuccessor(
+    props.runningYear.tippYearId, { successorId: createdYear.value.tippYearId }, key
+  ))
+
+  if (accepted) {
+    emit('finished', createdYear.value.tippYearId)
   }
 }
 
