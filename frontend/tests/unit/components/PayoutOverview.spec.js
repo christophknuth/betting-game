@@ -57,6 +57,15 @@ describe('PayoutOverview', () => {
     expect(hint).toContain('22,20 €')
   })
 
+  it('has a column for credits only where there is one', () => {
+    expect(mountOverview().text()).not.toContain('Gutschrift')
+
+    const table = mountOverview({ shares: [{ ...ANNA, creditedFees: 7.4, amount: 87.4 }, BEN] }).find('table')
+
+    expect(table.text()).toContain('Gutschrift')
+    expect(table.findAll('tbody tr')[0].text()).toContain('7,40')
+  })
+
   it('shows share, open fees and payout of everybody', () => {
     const rows = mountOverview().findAll('tbody tr').map(plain)
 

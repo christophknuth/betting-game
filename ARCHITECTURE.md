@@ -229,8 +229,8 @@ live in the schema, not in code. Without it the application layer would have to 
 
 | Directory | Contents |
 |---|---|
-| `Command/` | 18 commands + handlers, `CommandResult`, `CommandContext`, `Transaction` |
-| `Query/` | 10 queries + handlers, `QueryResult` |
+| `Command/` | 19 commands + handlers, `CommandResult`, `CommandContext`, `Transaction` |
+| `Query/` | 15 queries + handlers, `QueryResult` |
 | `Projection/` | `ProjectionManager`, `Projector`, `ProjectionStatus` |
 
 Handlers know nothing about HTTP: they take a DTO, work through repository interfaces and
@@ -239,13 +239,14 @@ throw domain exceptions.
 | Story | Command handler | Query handler |
 |---|---|---|
 | B-01 … B-04 | — | `GetBetRow`, `GetMemberships`, `GetParticipantFees`, `GetPayoutShare` |
-| B-05 | — | `GetDraws` |
-| B-06 | `AssignBetRow` | — |
+| B-05 / B-30 | — | `GetDraws`, `GetTickets` |
+| B-06 | `AssignBetRow` | `GetPeriodBetRows` |
 | B-07 | `RecordFeePayment` | `GetFees` |
 | B-08 / B-09 | `RecordDraw`, `RecordDrawWinnings` | — |
 | B-10 / B-14 | `CreateTippYear`, `CreateBetPeriod` | `GetTippYears`, `GetBetPeriods` |
 | B-11 … B-13 | `AddMember`, `SubmitTicket`, `DistributePayout` | — |
 | B-29 | `CorrectPayout` | — |
+| B-31 | `CorrectTicket` | — |
 | B-19 / B-20 | `AssignSuccessor`, `TurnOfYear` | — |
 | OPS-01 / OPS-03 | — | `GetCommandStatus`, `GetAuditTrail` |
 

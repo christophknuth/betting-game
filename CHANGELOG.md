@@ -6,6 +6,26 @@ what was changed when, and why.
 
 ---
 
+## A ticket can be read and corrected (2026-12-23)
+
+A ticket was final the moment it was handed in. A Superzahl left out could not be added, and
+nobody but the administrator could have noticed: the rows appeared to the participants with the
+first draw, when it was too late.
+
+**B-30, `GET /tipp-years/{id}/tickets`.** Members see every ticket of their year with all rows, the
+Losnummer and the Superzahl from the day it is handed in.
+
+**B-31, `PUT /admin/tickets/{id}`.** Everything on a ticket can be corrected until the year is
+distributed. The hits are worked out again. Another Laufzeit changes the fees: who has paid owes
+the difference, and what was paid too much is credited with the distribution. Winnings already
+booked stay, and the answer names the draws to look at again. Migration `0009` adds
+`fee.paid_amount` and `payout_share.credited_fees`; fees already paid get their amount there.
+
+**B-06** shows who has a row for a period before one is entered,
+`GET /admin/bet-periods/{id}/bet-rows`. It used to take a `409` to find out.
+
+---
+
 ## A payout share is for those who played the year (2026-12-22)
 
 `GET /participants/{id}/payout-share` checked whose share was asked for and not which year. An

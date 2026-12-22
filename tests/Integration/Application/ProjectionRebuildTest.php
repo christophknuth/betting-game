@@ -8,6 +8,7 @@ use BettingGame\Application\Command\AddMemberCommand;
 use BettingGame\Application\Command\AssignBetRowCommand;
 use BettingGame\Application\Command\AssignSuccessorCommand;
 use BettingGame\Application\Command\CorrectPayoutCommand;
+use BettingGame\Application\Command\CorrectTicketCommand;
 use BettingGame\Application\Command\CreateBetPeriodCommand;
 use BettingGame\Application\Command\CreateTippYearCommand;
 use BettingGame\Application\Command\DistributePayoutCommand;
@@ -150,6 +151,17 @@ final class ProjectionRebuildTest extends ApplicationTestCase
             new RecordFeePaymentCommand($fees[1]->id(), Fee::WAIVED, null, null, 'hardship', 'admin')
         );
 
+        // B-31: a week less than was billed, so the first fee has been paid too
+        // much and the share below carries a credit
+        $this->correctTicket()->handle(new CorrectTicketCommand(
+            $january->resourceId,
+            '2026-01-01',
+            3,
+            DrawSchedule::BOTH,
+            7,
+            'LOT-2026-01'
+        ));
+
         // B-19: the year after it, so the log has a successor to replay
         $after = $this->createTippYear()->handle(
             new CreateTippYearCommand('Tippjahr 2027', '2027-01-01', '2027-12-31', 1.20)
@@ -177,14 +189,21 @@ final class ProjectionRebuildTest extends ApplicationTestCase
      * computed. A rebuild recalculates now, so these legitimately move -
      * asserting on them would be asserting something false.
      *
+     * The id of a match belongs here too since B-31: correcting a ticket
+     * evaluates its draws a second time, and the id counts how often that was
+     * written. Nothing refers to it - a match is found by its row and draw.
+     *
      * Every other column, including all amounts and winning classes, is
-     * compared exactly. This is the only exception, and it is one column.
+     * compared exactly. These are the only exceptions, and they are in one table.
      *
      * @var array<string, list<string>>
      */
-    private const RECALCULATED_AT = [
-        'ticket_row_match' => ['calculated_at'],
+    private const RECALCULATED = [
+        'ticket_row_match' => ['calculated_at', 'ticket_row_match_id'],
     ];
+
+    /** Every table by its id, and where that is left out by what stands in for it. */
+    private const ORDER = ['ticket_row_match' => 'draw_id, ticket_row_id'];
 
     /**
      * @return array<string, list<array<string, mixed>>>
@@ -194,8 +213,8 @@ final class ProjectionRebuildTest extends ApplicationTestCase
         $snapshot = [];
 
         foreach (self::READ_MODELS as $table) {
-            $rows = $this->db->fetchAll("SELECT * FROM $table ORDER BY 1");
-            $volatile = self::RECALCULATED_AT[$table] ?? [];
+            $rows = $this->db->fetchAll("SELECT * FROM $table ORDER BY " . (self::ORDER[$table] ?? '1'));
+            $volatile = self::RECALCULATED[$table] ?? [];
 
             if ($volatile !== []) {
                 $rows = array_map(
@@ -253,6 +272,10 @@ final class ProjectionRebuildTest extends ApplicationTestCase
         // a projector that insisted on one would fail on every ticket ever
         // submitted, and a rebuild is the worst moment to find that out.
         $this->playAWholeYear();
+
+        // Correcting one gives it a Laufzeit after all; this is about those
+        // nobody has touched since.
+        $this->db->execute("DELETE FROM event_store WHERE event_type = 'ticket.corrected'");
 
         $stripped = $this->db->fetchAll(
             "SELECT event_store_id, event_data FROM event_store WHERE event_type = 'ticket.submitted'"

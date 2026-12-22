@@ -48,16 +48,16 @@ approves it in the roster. The rest of E1 is not implemented.
 | LoginView | `/login` | — (Keycloak) | landing page after a logout, not a station on the way in |
 | RegisterView | `/register` | `POST /registrations`, `GET /registrations/me` | E1-01 |
 | BetRowView | `/bet-row` | `GET /participants/{id}/bet-row` | B-01 |
-| MembershipsView | `/memberships` | `GET /participants/{id}/memberships` | B-02 |
+| MembershipsView | `/memberships` | `GET /participants/{id}/memberships`, `GET /tipp-years/{id}/tickets` | B-02, B-30 |
 | FeesView | `/fees` | `GET /participants/{id}/fees` | B-03 |
 | PayoutShareView | `/payout-share` | `GET /participants/{id}/payout-share` | B-04 |
 | DrawsView | `/draws` | `GET /tipp-years/{id}/draws` | B-05, B-24, B-26 |
 | AdminParticipantsView | `/admin/participants` | `GET`/`POST /admin/participants`, `PUT /admin/participants/{id}`, `…/status` | B-21, B-25 |
-| AdminBetRowsView | `/admin/bet-rows` | `PUT /admin/participants/{id}/bet-row` | B-06 |
+| AdminBetRowsView | `/admin/bet-rows` | `GET /admin/bet-periods/{id}/bet-rows`, `PUT /admin/participants/{id}/bet-row` | B-06 |
 | AdminFeesView | `/admin/fees` | `GET /admin/fees`, `PUT /admin/fees/{id}/payment` | B-07 |
 | AdminDrawsView | `/admin/draws` | `POST /admin/draws`, `PUT /admin/draws/{id}`, `PUT /admin/draws/{id}/winnings`, in a distributed year `PUT /admin/tipp-years/{id}/payout` | B-08, B-09, B-22 – B-24, B-26 – B-29 |
 | AdminTippYearsView | `/admin/tipp-years` | `GET /admin/tipp-years`, `PUT /admin/tipp-years/{id}/status` | B-10, B-18 |
-| AdminTippYearView | `/admin/tipp-years/{id}` | periods, members, tickets, distribution of one year and its correction | B-11 – B-14, B-18, B-29 |
+| AdminTippYearView | `/admin/tipp-years/{id}` | periods, members, tickets, distribution of one year and its correction | B-11 – B-14, B-18, B-29 – B-31 |
 | AdminOperationsView | `/admin/operations` | `GET /commands/{id}`, `GET /admin/audit/…`, `GET/POST /admin/projections…` | OPS-01, OPS-03, OPS-04 |
 
 `/` redirects to `/bet-row`, `/admin` to `/admin/tipp-years`. A catch-all route catches
@@ -673,6 +673,12 @@ implementation:
 | `components/SuperzahlPicker.spec.js` | Ten digits, one at a time, a second click on the chosen one lets go — and 0 is a Superzahl like any other, which is where a truthiness check would drop it |
 | `components/DrawRows.spec.js` | B-24: the winning row is highlighted and the losing one is still listed; within a row the numbers that were not drawn are the ones greyed back, and a draw without numbers marks none of them as hits |
 | `components/WinningsEntry.spec.js` | B-23: which of the two shapes leaves the component — a `totalAmount` alone, or only the winning classes that were filled in, never both — plus the running total, `amountPerRow` times the rows of the class, multiplied in cents. B-27: where no row reached a class there are no fields at all, only the button that closes the draw with a total of zero. B-29: in a distributed year nothing leaves without a reason |
+| `components/TicketFields.spec.js` | B-12/B-31: the fields handing in and correcting share — a seven-digit Losnummer answers the Superzahl, any other leaves it to be typed, and a Laufzeit that does not fit the year is said before it is sent |
+| `components/TicketList.spec.js` | B-31: the correction opens with what was handed in and sends the whole ticket but only the changed rows, names the draws to check afterwards, stays open when refused and is not offered in a distributed year |
+| `components/TicketSlip.spec.js` | B-30: every row with its name, a missing Superzahl said out loud — and 0 is not a missing one — and one's own row marked |
+| `components/FeeBalance.spec.js` | B-31: silent while the status says it all, otherwise what is still open or what was paid too much |
+| `views/AdminBetRowsView.spec.js` | B-06: who has a row is listed and marked before one is entered, the form starts from the row there is, and only then asks for a reason; rows that failed to load are not reported as missing |
+| `views/MembershipsView.spec.js` | B-30: a ticket's numbers open on request, and a failure to load them is shown |
 | `components/PayoutOverview.spec.js` | B-13: whoever has not paid everything is named, with the note that they get less for it, and what the year is still waiting for is said in a sentence rather than left to a disabled button |
 | `components/ShareDeduction.spec.js` | B-04: the participant is told that open fees make their share smaller and by how much, that nothing is left to pay once it is booked, and nothing where none are open |
 | `components/TippYearSuccessor.spec.js` | B-19: only years that may follow are offered, the choice can be taken back, and a year without a successor or a successor without periods is pointed out |

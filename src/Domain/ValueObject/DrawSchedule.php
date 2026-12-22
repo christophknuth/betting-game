@@ -84,6 +84,12 @@ final class DrawSchedule
         return in_array((int) $date->format('N'), self::WEEKDAYS[self::BOTH], true);
     }
 
+    /** Whether the draw of this day is one of those chosen. */
+    public function plays(DateTimeImmutable $date): bool
+    {
+        return in_array((int) $date->format('N'), self::WEEKDAYS[$this->drawDays], true);
+    }
+
     /**
      * The last day the Spielauftrag plays, both ends included.
      *

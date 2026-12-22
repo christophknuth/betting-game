@@ -18,6 +18,8 @@ final class FeeProjector implements Projector
 
     public const EVENT_PAYMENT_RECORDED = 'fee.payment_recorded';
 
+    public const EVENT_CORRECTED = 'fee.corrected';
+
     public function __construct(private Db $db)
     {
     }
@@ -30,7 +32,7 @@ final class FeeProjector implements Projector
     /** @return list<string> */
     public function eventTypes(): array
     {
-        return [self::EVENT_CHARGED, self::EVENT_PAYMENT_RECORDED];
+        return [self::EVENT_CHARGED, self::EVENT_PAYMENT_RECORDED, self::EVENT_CORRECTED];
     }
 
     public function reset(): void
@@ -62,16 +64,35 @@ final class FeeProjector implements Projector
             self::EVENT_PAYMENT_RECORDED => $this->db->execute(
                 '
                 UPDATE fee
-                SET payment_status = ?, paid_at = ?, payment_method = ?,
-                    booked_by = ?, note = ?, version = ?
+                SET payment_status = ?, paid_amount = IF(? = ?, amount, paid_amount), paid_at = ?,
+                    payment_method = ?, booked_by = ?, note = ?, version = ?
                 WHERE fee_id = ?
                 ',
                 [
                     Row::string($data, 'payment_status'),
+                    // Paid means the amount as it stood then: a correction that
+                    // follows in the log changes one and not the other.
+                    Row::string($data, 'payment_status'),
+                    Fee::PAID,
                     Row::nullableString($data, 'paid_at'),
                     Row::nullableString($data, 'payment_method'),
                     Row::nullableString($data, 'booked_by'),
                     Row::nullableString($data, 'note'),
+                    $record->version,
+                    Row::int($data, 'fee_id'),
+                ]
+            ),
+            self::EVENT_CORRECTED => $this->db->execute(
+                '
+                UPDATE fee
+                SET amount = ?, paid_amount = ?, due_date = ?, payment_status = ?, version = ?
+                WHERE fee_id = ?
+                ',
+                [
+                    Row::float($data, 'amount'),
+                    Row::float($data, 'paid_amount'),
+                    Row::string($data, 'due_date'),
+                    Row::string($data, 'payment_status'),
                     $record->version,
                     Row::int($data, 'fee_id'),
                 ]

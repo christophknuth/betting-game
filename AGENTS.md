@@ -363,12 +363,12 @@ class belongs to. No comments that restate the signature.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 297 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
-| `tests/Integration` | 31 files, 362 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 27 files, 299 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
+| `tests/Integration` | 34 files, 393 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-659 test methods in total — **PHPUnit reports 693 tests**, because a data provider counts
+692 test methods in total — **PHPUnit reports 726 tests**, because a data provider counts
 each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 693 from the run
+`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 726 from the run
 itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
 are not counted as files here.
 
@@ -457,6 +457,11 @@ tables, a route without the `command` flag, a controller method with
   query behind B-05 and the `DrawProjector`. It lives in `TicketRepository`: `playsOn()`
   says which tickets take part (period *and* draw day), `COVERING_TICKET_ORDER` which of
   several wins. Never write the condition out again.
+- **...and `Ticket::plays()` says it a third time**, for a ticket whose correction is not saved
+  yet (B-31). `TicketCorrectionTest` compares the two day by day; change one, change both.
+- **`payment_status` alone does not say what a fee still asks for.** A corrected ticket can make
+  it dearer or cheaper after it was paid. `FeeBalance` works out open and credited, `Fee` keeps
+  `paid_amount` — do not sum `amount` over the open fees.
 - **"Distributed" is a payout, not a status.** B-18 can set the status back or set it
   without anything having been distributed. Whoever needs to know whether money was shared
   out asks `findPayout()`. From then on the year's winnings change only through

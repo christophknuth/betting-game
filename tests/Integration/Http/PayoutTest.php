@@ -180,6 +180,7 @@ final class PayoutTest extends HttpTestCase
             'isActive' => true,
             'grossAmount' => 80.0,
             'outstandingFees' => 19.2,
+            'creditedFees' => 0.0,
             'withheld' => 19.2,
             'amount' => 60.8,
         ], $overview['shares'][0]);
@@ -462,7 +463,13 @@ final class PayoutTest extends HttpTestCase
         self::assertEquals(210, $correction['total_winnings']);
         self::assertIsArray($correction['previous_shares']);
         self::assertEquals(
-            ['participant_id' => self::ANNA, 'gross_amount' => 80, 'outstanding_fees' => 19.2, 'amount' => 60.8],
+            [
+                'participant_id' => self::ANNA,
+                'gross_amount' => 80,
+                'outstanding_fees' => 19.2,
+                'credited_fees' => 0,
+                'amount' => 60.8,
+            ],
             $correction['previous_shares'][0]
         );
     }

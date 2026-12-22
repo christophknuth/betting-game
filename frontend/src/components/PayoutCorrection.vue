@@ -42,7 +42,7 @@
               :value="fee.feeId"
             >
             {{ fee.displayName }}, {{ formatDate(fee.periodStart) }} – {{ formatDate(fee.periodEnd) }},
-            {{ formatAmount(fee.amount) }}
+            {{ formatAmount(fee.amount - (fee.paidAmount ?? 0)) }}
           </label>
           <template v-if="paid.includes(fee.feeId)">
             <label :for="`pc-paid-${fee.feeId}`">bezahlt am</label>

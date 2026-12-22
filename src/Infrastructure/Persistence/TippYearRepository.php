@@ -226,7 +226,8 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
         return $this->db->fetchOne(
             '
             SELECT
-                s.payout_share_id, s.gross_amount, s.outstanding_fees, s.amount, s.payment_status, s.paid_at,
+                s.payout_share_id, s.gross_amount, s.outstanding_fees, s.credited_fees, s.amount,
+                s.payment_status, s.paid_at,
                 p.total_winnings, p.participant_count, p.share_per_participant, p.distributed_at
             FROM payout_share s
             JOIN payout p ON p.payout_id = s.payout_id
@@ -247,7 +248,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
     {
         $rows = $this->db->fetchAll(
             '
-            SELECT s.participant_id, s.gross_amount, s.outstanding_fees, s.amount
+            SELECT s.participant_id, s.gross_amount, s.outstanding_fees, s.credited_fees, s.amount
             FROM payout_share s
             JOIN payout p ON p.payout_id = s.payout_id
             WHERE p.tipp_year_id = ?
@@ -261,6 +262,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                 'participant_id' => Row::int($row, 'participant_id'),
                 'gross_amount' => Row::float($row, 'gross_amount'),
                 'outstanding_fees' => Row::float($row, 'outstanding_fees'),
+                'credited_fees' => Row::float($row, 'credited_fees'),
                 'amount' => Row::float($row, 'amount'),
             ],
             $rows
@@ -288,19 +290,26 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
 
         // `offset` counts as outstanding: it was, and it came off the share for
         // that. A correction works the same share out again and must not find
-        // the debt gone because the first distribution took it.
+        // the debt gone because the first distribution took it. A credit needs
+        // no such care: it is the difference between two figures of the fee, and
+        // distributing changes neither.
         //
         // Always in this order: the first one carries the rounding difference,
         // and that must not wander from one member to another.
         $members = $this->db->fetchAll(
             "
             SELECT m.participant_id, p.status = 'active' AS is_active,
-                (SELECT COALESCE(SUM(f.amount), 0)
+                (SELECT COALESCE(SUM(f.amount - f.paid_amount), 0)
                    FROM fee f
                    JOIN ticket t ON t.ticket_id = f.ticket_id
                   WHERE t.tipp_year_id = m.tipp_year_id
                     AND f.participant_id = m.participant_id
-                    AND f.payment_status IN ('open', 'offset')) AS outstanding_fees
+                    AND f.payment_status IN ('open', 'offset')) AS outstanding_fees,
+                (SELECT COALESCE(SUM(GREATEST(f.paid_amount - f.amount, 0)), 0)
+                   FROM fee f
+                   JOIN ticket t ON t.ticket_id = f.ticket_id
+                  WHERE t.tipp_year_id = m.tipp_year_id
+                    AND f.participant_id = m.participant_id) AS credited_fees
             FROM membership m
             JOIN participant p ON p.participant_id = m.participant_id
             WHERE m.tipp_year_id = ? AND m.status = 'active'
@@ -315,6 +324,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                 'active' => Row::bool($row, 'is_active'),
                 'ticketIds' => $ticketIds[Row::int($row, 'participant_id')] ?? [],
                 'outstandingFees' => Row::float($row, 'outstanding_fees'),
+                'creditedFees' => Row::float($row, 'credited_fees'),
             ],
             $members
         );
@@ -446,11 +456,13 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
             $this->db->execute(
                 "
                 INSERT INTO payout_share (
-                    payout_id, participant_id, gross_amount, outstanding_fees, amount, payment_status
-                ) VALUES (?, ?, ?, ?, ?, 'open')
+                    payout_id, participant_id, gross_amount, outstanding_fees, credited_fees, amount,
+                    payment_status
+                ) VALUES (?, ?, ?, ?, ?, ?, 'open')
                 ON DUPLICATE KEY UPDATE
                     gross_amount = VALUES(gross_amount),
                     outstanding_fees = VALUES(outstanding_fees),
+                    credited_fees = VALUES(credited_fees),
                     amount = VALUES(amount)
                 ",
                 [
@@ -458,6 +470,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                     Row::int($share, 'participant_id'),
                     Row::nullableFloat($share, 'gross_amount') ?? Row::float($share, 'amount'),
                     Row::nullableFloat($share, 'outstanding_fees') ?? 0.0,
+                    Row::nullableFloat($share, 'credited_fees') ?? 0.0,
                     Row::float($share, 'amount'),
                 ]
             );

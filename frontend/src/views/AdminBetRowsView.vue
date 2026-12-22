@@ -73,6 +73,66 @@
     </div>
   </div>
 
+  <div
+    v-if="form.betPeriodId"
+    class="card section"
+  >
+    <h3>Reihen dieser Periode</h3>
+    <div
+      v-if="rows.error || people.error"
+      class="state error"
+    >
+      {{ rows.error ?? people.error }}
+    </div>
+    <div
+      v-else-if="!overview"
+      class="state loading"
+    >
+      Wird geladen …
+    </div>
+    <div
+      v-else
+      class="table-wrap"
+    >
+      <table class="data assigned">
+        <thead>
+          <tr>
+            <th scope="col">
+              Teilnehmer
+            </th>
+            <th scope="col">
+              Zahlen
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="entry in overview"
+            :key="entry.participantId"
+          >
+            <td>{{ entry.displayName }} (#{{ entry.participantId }})</td>
+            <td>
+              <span
+                v-if="entry.numbers"
+                class="numbers small"
+              >
+                <span
+                  v-for="number in entry.numbers"
+                  :key="number"
+                  class="ball"
+                >{{ number }}</span>
+              </span>
+              <span
+                v-else
+                class="badge open"
+              >noch keine Reihe</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
   <!-- B-06 -->
   <div class="card section">
     <h3>Reihe eintragen</h3>
@@ -93,36 +153,49 @@
             :key="participant.participantId"
             :value="participant.participantId"
           >
-            {{ participant.displayName }} (#{{ participant.participantId }})
+            {{ participant.displayName }} (#{{ participant.participantId }}){{ rowOf(participant.participantId) ? ' – hat eine Reihe' : '' }}
           </option>
         </select>
       </div>
+
+      <p
+        v-if="existing"
+        class="state note existing"
+      >
+        <strong>{{ existing.displayName }} hat für diese Periode schon eine Reihe.</strong>
+        Sie ist unten angekreuzt. Regulär wechselt sie erst mit der nächsten Periode; wer sie
+        jetzt ersetzt, gibt einen Grund an. Schon abgegebene Scheine ändern sich dadurch nicht.
+      </p>
 
       <div class="field">
         <span class="label">Sechs Zahlen</span>
         <NumberGrid v-model="form.numbers" />
       </div>
 
-      <div class="field">
+      <div
+        v-if="existing || rows.error"
+        class="field"
+      >
         <label for="replaceReason">Grund der Ersetzung</label>
         <input
           id="replaceReason"
           v-model="form.replaceReason"
-          placeholder="nur beim Ersetzen"
+          :required="existing !== null"
         >
-        <span class="hint">
-          Nur nötig, um eine bereits zugeordnete Reihe zu ersetzen. Ohne den Grund
-          antwortet der Endpunkt mit 409 — regulär wechselt die Reihe erst mit der
-          nächsten Periode.
+        <span
+          v-if="!existing"
+          class="hint"
+        >
+          Nur nötig, wenn schon eine Reihe zugeordnet ist.
         </span>
       </div>
 
       <button
         class="btn-primary"
-        :disabled="command.pending || !form.betPeriodId || form.numbers.length !== 6"
+        :disabled="command.pending || rows.loading || !form.betPeriodId || form.numbers.length !== 6 || unchanged"
         type="submit"
       >
-        {{ command.pending ? 'Wird gesendet …' : 'Reihe zuordnen' }}
+        {{ command.pending ? 'Wird gesendet …' : existing ? 'Reihe ersetzen' : 'Reihe zuordnen' }}
       </button>
 
       <CommandFeedback :command="command" />
@@ -141,6 +214,7 @@ import { formatDate } from '@/support/format'
 const years = useQuery()
 const periods = useQuery()
 const people = useQuery()
+const rows = useQuery()
 const command = useCommand()
 
 const tippYearId = ref('')
@@ -155,6 +229,57 @@ const form = reactive({
 const tippYears = computed(() => years.data?.tippYears ?? [])
 const betPeriods = computed(() => periods.data?.betPeriods ?? [])
 const participants = computed(() => people.data?.participants ?? [])
+
+// Nothing while they load: what is there then belongs to the period before.
+const assigned = computed(() => (rows.loading ? [] : rows.data?.betRows ?? []))
+
+const rowOf = participantId => assigned.value.find(row => row.participantId === participantId) ?? null
+
+const existing = computed(() => rowOf(form.participantId))
+
+const unchanged = computed(() =>
+  existing.value !== null && existing.value.numbers.join() === form.numbers.join()
+)
+
+/**
+ * Everybody who could have a row, and everybody who has one: somebody who has
+ * become inactive is no longer offered in the select, but their row is there.
+ */
+const overview = computed(() => {
+  if (rows.loading || !rows.data || !people.data) {
+    return null
+  }
+
+  const active = participants.value.map(participant => rowOf(participant.participantId) ?? participant)
+  const others = assigned.value.filter(
+    row => !participants.value.some(participant => participant.participantId === row.participantId)
+  )
+
+  return [...active, ...others]
+})
+
+const loadRows = () => rows.load(() => api.admin.getPeriodBetRows(form.betPeriodId))
+
+function startOver() {
+  form.numbers = [...(existing.value?.numbers ?? [])]
+  form.replaceReason = ''
+}
+
+watch(() => form.participantId, startOver)
+
+// The same person can have a row in one period and none in the next. Numbers
+// already picked for somebody without one stay - they are still wanted.
+watch(existing, (now, before) => {
+  if (now !== null || before !== null) {
+    startOver()
+  }
+})
+
+watch(() => form.betPeriodId, () => {
+  if (form.betPeriodId) {
+    loadRows()
+  }
+})
 
 function loadPeriods() {
   form.betPeriodId = ''
@@ -179,11 +304,9 @@ async function assign() {
   }, key))
 
   if (accepted) {
-    form.numbers = []
-    form.replaceReason = ''
-    // The row count per period changes with the assignment, so the list the
-    // administrator is looking at is stale the moment this succeeds.
-    periods.load(() => api.admin.getBetPeriods(tippYearId.value))
+    // The list the administrator is looking at is stale the moment this
+    // succeeds, and the row just entered is what the form starts from now.
+    loadRows()
   }
 }
 
@@ -194,3 +317,9 @@ onMounted(() => {
   people.load(() => api.admin.getParticipants('active'))
 })
 </script>
+
+<style scoped>
+.existing {
+  margin-bottom: 1rem;
+}
+</style>

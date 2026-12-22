@@ -53,11 +53,15 @@ final class Router
                 'method' => 'payoutShare',
             ]);
 
-            // --- Tipp year, shared result (B-05) ---
+            // --- Tipp year, shared by its members (B-05, B-30) ---
 
             $r->addRoute('GET', '/tipp-years/{tippYearId:\d+}/draws', [
                 'controller' => 'TippYearController',
                 'method' => 'draws',
+            ]);
+            $r->addRoute('GET', '/tipp-years/{tippYearId:\d+}/tickets', [
+                'controller' => 'TippYearController',
+                'method' => 'tickets',
             ]);
 
             // --- Self-registration (E1-01) ---
@@ -111,6 +115,24 @@ final class Router
             $r->addRoute('PUT', '/admin/participants/{participantId:\d+}/bet-row', [
                 'controller' => 'AdminBetRowController',
                 'method' => 'assign',
+                'role' => 'admin',
+                'command' => true,
+            ]);
+            $r->addRoute('GET', '/admin/bet-periods/{betPeriodId:\d+}/bet-rows', [
+                'controller' => 'AdminBetRowController',
+                'method' => 'listByPeriod',
+                'role' => 'admin',
+            ]);
+
+            // --- Admin: tickets (B-31) ---
+            //
+            // Handing one in belongs to the tipp year below, because it is the
+            // year that takes it. Correcting one needs no year: the ticket
+            // knows its own.
+
+            $r->addRoute('PUT', '/admin/tickets/{ticketId:\d+}', [
+                'controller' => 'AdminTicketController',
+                'method' => 'correct',
                 'role' => 'admin',
                 'command' => true,
             ]);

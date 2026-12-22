@@ -23,6 +23,11 @@ use BettingGame\Domain\Exception\BusinessRuleViolationException;
  * stays with the syndicate, which advanced the ticket; it is not shared out
  * among the others, who paid no more than their own part.
  *
+ * What somebody paid too much comes back the same way: a corrected ticket can
+ * cost less than was collected for it (B-31), and the surplus is added to the
+ * share of whoever paid it. Owing on one ticket and having paid too much for
+ * another cancel each other out.
+ *
  * Each ticket's winnings are split among the people entitled to that ticket.
  * Tickets with the same people are added up first: that keeps the rounding
  * difference to one per group instead of one per ticket, and where everybody
@@ -31,8 +36,10 @@ use BettingGame\Domain\Exception\BusinessRuleViolationException;
  * Four callers need the same answer - booking the distribution, correcting it,
  * the administrator's overview and the interim figure of B-04.
  *
- * @phpstan-type Share array{participant_id: int, gross_amount: float, outstanding_fees: float, amount: float}
- * @phpstan-type Member array{participantId: int, active: bool, ticketIds: list<int>, outstandingFees: float}
+ * @phpstan-type Share array{participant_id: int, gross_amount: float, outstanding_fees: float,
+ *     credited_fees: float, amount: float}
+ * @phpstan-type Member array{participantId: int, active: bool, ticketIds: list<int>, outstandingFees: float,
+ *     creditedFees: float}
  */
 final class PayoutShares
 {
@@ -101,12 +108,16 @@ final class PayoutShares
         $fullShare = 0.0;
         foreach ($members as $position => $member) {
             $gross = (float) $centsOf[$position] / 100;
-            $net = max(0, $centsOf[$position] - self::cents($member['outstandingFees']));
+            $net = max(
+                0,
+                $centsOf[$position] + self::cents($member['creditedFees']) - self::cents($member['outstandingFees'])
+            );
 
             $shares[] = [
                 'participant_id' => $member['participantId'],
                 'gross_amount' => $gross,
                 'outstanding_fees' => $member['outstandingFees'],
+                'credited_fees' => $member['creditedFees'],
                 'amount' => (float) $net / 100,
             ];
 

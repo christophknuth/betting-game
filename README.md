@@ -121,6 +121,7 @@ A rejected unique key is a business rule saying no — not a database error.
 | `GET /participants/{id}/memberships` | B-02 own memberships |
 | `GET /participants/{id}/fees` | B-03 own fees |
 | `GET /participants/{id}/payout-share` | B-04 own share of the yearly distribution — only for a year one plays or played |
+| `GET /tipp-years/{id}/tickets` | B-30 the tickets with every row on them — the same circle |
 | `GET /tipp-years/{id}/draws` | B-05 the ticket's winnings per draw — members of that year and the admin only |
 
 Identity comes from the token, never from the path. `Authorization::requireSelf()` rejects
@@ -148,6 +149,7 @@ that subject, so no attribute has to be set in the realm by hand.
 | `PUT /admin/participants/{id}` | B-25 correct the display name |
 | `PUT /admin/participants/{id}/status` | B-25 set active or inactive — there is no delete |
 | `PUT /admin/participants/{id}/bet-row` | B-06 assign a bet row |
+| `GET /admin/bet-periods/{id}/bet-rows` | B-06 who has a row for the period, and which |
 | `GET /admin/fees` | B-07 the fee situation |
 | `PUT /admin/fees/{feeId}/payment` | B-07 set the payment status |
 | `POST /admin/draws` | B-08 record a draw |
@@ -159,6 +161,7 @@ that subject, so no attribute has to be set in the realm by hand.
 | `GET` / `POST /admin/tipp-years/{id}/bet-periods` | B-14 bet periods |
 | `POST /admin/tipp-years/{id}/members` | B-11 add participants |
 | `POST /admin/tipp-years/{id}/tickets` | B-12 submit the ticket |
+| `PUT /admin/tickets/{ticketId}` | B-31 correct a ticket, its fees and its hits, until the year is distributed |
 | `GET /admin/tipp-years/{id}/payout` | B-13 who gets what, who still owes something, which draws are missing |
 | `POST /admin/tipp-years/{id}/payout` | B-13 record the yearly distribution, after its last draw |
 | `PUT /admin/tipp-years/{id}/payout` | B-29 correct it, with a reason and where needed the draws whose winnings were wrong |
@@ -179,7 +182,7 @@ may look, and nobody can guess the UUID.
 
 `GET /health` — the only endpoint without authentication. A health check behind a token
 cannot tell a load balancer whether the service is running. It is therefore also absent
-from the OpenAPI specification (25 paths, 28 operations).
+from the OpenAPI specification (30 paths, 35 operations).
 
 ## Authentication
 
@@ -339,10 +342,10 @@ the full stack.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 297 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 31 files, 362 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 27 files, 299 test methods — domain logic, value objects, JWT, HTTP helpers | none |
+| `tests/Integration` | 34 files, 393 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-659 test methods, which PHPUnit reports as **693 tests** — a data provider counts each of its
+692 test methods, which PHPUnit reports as **726 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite

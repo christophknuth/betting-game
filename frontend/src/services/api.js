@@ -111,6 +111,11 @@ export default {
     return client.get(`/tipp-years/${tippYearId}/draws`, query(filters))
   },
 
+  /** B-30: the tickets of a year with every row on them. Members and the administrator. */
+  getTickets(tippYearId) {
+    return client.get(`/tipp-years/${tippYearId}/tickets`)
+  },
+
   // --- Self-registration (E1-01) ---
 
   /**
@@ -163,6 +168,11 @@ export default {
     },
 
     // --- Bet rows (B-06) ---
+
+    /** Who has a row for the period, and which numbers. */
+    getPeriodBetRows(betPeriodId) {
+      return client.get(`/admin/bet-periods/${betPeriodId}/bet-rows`)
+    },
 
     assignBetRow(participantId, data, idempotencyKey) {
       return client.put(
@@ -240,6 +250,14 @@ export default {
 
     submitTicket(tippYearId, data, idempotencyKey) {
       return client.post(`/admin/tipp-years/${tippYearId}/tickets`, data, command(idempotencyKey))
+    },
+
+    /**
+     * B-31: the whole ticket as it should read; what is left out is taken away.
+     * The one exception is `rows`, which names only the rows with other numbers.
+     */
+    correctTicket(ticketId, data, idempotencyKey) {
+      return client.put(`/admin/tickets/${ticketId}`, data, command(idempotencyKey))
     },
 
     /** B-13: who gets what, and what still stands in the way - booked or not. */

@@ -6,6 +6,8 @@ namespace BettingGame\Presentation\Controller;
 
 use BettingGame\Application\Command\AssignBetRowCommand;
 use BettingGame\Application\Command\AssignBetRowHandler;
+use BettingGame\Application\Query\GetPeriodBetRowsHandler;
+use BettingGame\Application\Query\GetPeriodBetRowsQuery;
 use BettingGame\Presentation\Http\Input;
 use BettingGame\Presentation\Http\JsonResponse;
 use BettingGame\Presentation\Http\Request;
@@ -19,8 +21,19 @@ use BettingGame\Presentation\Http\Request;
 final class AdminBetRowController
 {
     public function __construct(
-        private AssignBetRowHandler $assignBetRow
+        private AssignBetRowHandler $assignBetRow,
+        private GetPeriodBetRowsHandler $periodBetRows
     ) {
+    }
+
+    /** @param array<string, string> $params */
+    public function listByPeriod(Request $request, array $params): JsonResponse
+    {
+        return JsonResponse::ok(
+            $this->periodBetRows->handle(
+                new GetPeriodBetRowsQuery(Input::pathInt($params, 'betPeriodId'))
+            )->toArray()
+        );
     }
 
     /** @param array<string, string> $params */

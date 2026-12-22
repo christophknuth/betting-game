@@ -99,11 +99,16 @@ final class TicketRepository extends EventSourcedRepository implements TicketRep
                 $this->db->execute(
                     '
                     UPDATE ticket
-                    SET lottery_reference = ?, superzahl = ?, row_count = ?, draw_count = ?,
+                    SET period_start = ?, period_end = ?, duration_weeks = ?, draw_days = ?,
+                        lottery_reference = ?, superzahl = ?, row_count = ?, draw_count = ?,
                         processing_fee = ?, total_cost = ?, status = ?, submitted_at = ?, version = ?
                     WHERE ticket_id = ?
                     ',
                     [
+                        $ticket->periodStart()->format('Y-m-d'),
+                        $ticket->periodEnd()->format('Y-m-d'),
+                        $ticket->schedule()?->durationWeeks(),
+                        $ticket->schedule()?->drawDays(),
                         $ticket->lotteryReference(),
                         $ticket->superzahl()?->value(),
                         $ticket->rowCount(),
@@ -237,6 +242,37 @@ final class TicketRepository extends EventSourcedRepository implements TicketRep
             ',
             [$participantId, $tippYearId]
         );
+    }
+
+    /**
+     * @return array<int, list<array{betRowId: int, participantId: int, displayName: string, numbers: list<int>}>>
+     */
+    public function rowsByTicket(int $tippYearId): array
+    {
+        $rows = $this->db->fetchAll(
+            '
+            SELECT tr.ticket_id, tr.bet_row_id, tr.numbers, br.participant_id, p.display_name
+            FROM ticket_row tr
+            JOIN ticket t ON t.ticket_id = tr.ticket_id
+            JOIN bet_row br ON br.bet_row_id = tr.bet_row_id
+            JOIN participant p ON p.participant_id = br.participant_id
+            WHERE t.tipp_year_id = ?
+            ORDER BY p.display_name, tr.ticket_row_id
+            ',
+            [$tippYearId]
+        );
+
+        $byTicket = [];
+        foreach ($rows as $row) {
+            $byTicket[Row::int($row, 'ticket_id')][] = [
+                'betRowId' => Row::int($row, 'bet_row_id'),
+                'participantId' => Row::int($row, 'participant_id'),
+                'displayName' => Row::string($row, 'display_name'),
+                'numbers' => LottoNumbers::fromMixed(Row::json($row, 'numbers'))->toArray(),
+            ];
+        }
+
+        return $byTicket;
     }
 
     /** @return list<array{ticketRowId: int, numbers: LottoNumbers}> */

@@ -38,6 +38,7 @@ final class GetFeesHandler
                 'periodStart' => Row::string($row, 'period_start'),
                 'periodEnd' => Row::string($row, 'period_end'),
                 'amount' => Row::float($row, 'amount'),
+                ...FeeBalance::of($row),
                 'dueDate' => Row::string($row, 'due_date'),
                 'paymentStatus' => Row::string($row, 'payment_status'),
                 'paidAt' => Row::nullableString($row, 'paid_at'),

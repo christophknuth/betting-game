@@ -42,12 +42,13 @@ final class FeeRepository extends EventSourcedRepository implements FeeRepositor
                 $this->db->execute(
                     '
                     UPDATE fee
-                    SET amount = ?, due_date = ?, payment_status = ?, paid_at = ?,
+                    SET amount = ?, paid_amount = ?, due_date = ?, payment_status = ?, paid_at = ?,
                         payment_method = ?, booked_by = ?, note = ?, version = ?
                     WHERE fee_id = ?
                     ',
                     [
                         $fee->amount(),
+                        $fee->paidAmount(),
                         $fee->dueDate()->format('Y-m-d'),
                         $fee->status(),
                         $fee->paidAt()?->format('Y-m-d H:i:s'),
@@ -63,15 +64,16 @@ final class FeeRepository extends EventSourcedRepository implements FeeRepositor
                 $this->db->execute(
                     '
                     INSERT INTO fee (
-                        fee_id, participant_id, ticket_id, amount, due_date,
+                        fee_id, participant_id, ticket_id, amount, paid_amount, due_date,
                         payment_status, paid_at, payment_method, booked_by, note, version
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ',
                     [
                         $fee->id(),
                         $fee->participantId(),
                         $fee->ticketId(),
                         $fee->amount(),
+                        $fee->paidAmount(),
                         $fee->dueDate()->format('Y-m-d'),
                         $fee->status(),
                         $fee->paidAt()?->format('Y-m-d H:i:s'),
@@ -150,7 +152,7 @@ final class FeeRepository extends EventSourcedRepository implements FeeRepositor
         return $this->db->fetchAll(
             '
             SELECT
-                f.fee_id, f.ticket_id, f.amount, f.due_date, f.payment_status,
+                f.fee_id, f.ticket_id, f.amount, f.paid_amount, f.due_date, f.payment_status,
                 f.paid_at, f.payment_method, f.note,
                 t.period_start, t.period_end, t.tipp_year_id
             FROM fee f
@@ -166,7 +168,7 @@ final class FeeRepository extends EventSourcedRepository implements FeeRepositor
     {
         $row = $this->db->fetchOne(
             "
-            SELECT COALESCE(SUM(amount), 0) AS total
+            SELECT COALESCE(SUM(amount - paid_amount), 0) AS total
             FROM fee
             WHERE participant_id = ? AND payment_status = 'open'
             ",
@@ -185,7 +187,7 @@ final class FeeRepository extends EventSourcedRepository implements FeeRepositor
         return $this->db->fetchAll(
             '
             SELECT
-                f.fee_id, f.participant_id, f.ticket_id, f.amount, f.due_date,
+                f.fee_id, f.participant_id, f.ticket_id, f.amount, f.paid_amount, f.due_date,
                 f.payment_status, f.paid_at, f.payment_method, f.booked_by, f.note,
                 p.display_name,
                 t.period_start, t.period_end, t.tipp_year_id
@@ -221,7 +223,8 @@ final class FeeRepository extends EventSourcedRepository implements FeeRepositor
             paymentMethod: Row::nullableString($row, 'payment_method'),
             bookedBy: Row::nullableString($row, 'booked_by'),
             note: Row::nullableString($row, 'note'),
-            version: Row::int($row, 'version')
+            version: Row::int($row, 'version'),
+            paidAmount: Row::float($row, 'paid_amount')
         );
     }
 }

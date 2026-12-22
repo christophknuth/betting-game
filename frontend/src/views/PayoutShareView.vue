@@ -90,6 +90,7 @@
         <ShareDeduction
           :gross-amount="query.data.grossAmount"
           :outstanding-fees="query.data.outstandingFees"
+          :credited-fees="query.data.creditedFees"
           :amount="distributed ? query.data.amount : query.data.provisionalAmount"
           :distributed="distributed"
         />
