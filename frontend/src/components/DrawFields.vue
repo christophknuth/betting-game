@@ -5,6 +5,7 @@
       :id="`${idPrefix}-date`"
       :value="drawDate"
       type="date"
+      class="date"
       required
       @input="$emit('update:drawDate', $event.target.value)"
     >
@@ -49,3 +50,10 @@ defineProps({
 
 defineEmits(['update:drawDate', 'update:numbers', 'update:superzahl'])
 </script>
+
+<style scoped>
+/* A field stretches its input to the full width, and a date has one of its own. */
+.date {
+  align-self: flex-start;
+}
+</style>

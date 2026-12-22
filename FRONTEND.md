@@ -707,6 +707,7 @@ docker run --rm -v "$PWD/frontend:/app" -w /app node:24-alpine sh -c "npm instal
 | `participant-views.spec.js` | B-01, B-03, B-05 with real, seeded data for `testuser` |
 | `payout-correction.spec.js` | B-13/B-29: see who owes something, distribute, correct a draw's winnings with a reason, find the new share and why it is smaller as the participant. Seeds a past year of its own, because a year is only distributed after its last draw |
 | `admin-fee-payment.spec.js` | B-07 as a real write through the interface, not just a read |
+| `layout.spec.js` | A button stands level with the field next to it, and the date of a draw is no wider than a date. Here because jsdom lays nothing out |
 | `admin-participants.spec.js` | B-21: creating a participant, and that they then turn up in the dropdowns |
 | `admin-tipp-year-setup.spec.js` | B-10/B-14/B-11 through the wizard: a year, four generated quarters that tile it, one member — checked against the read models afterwards, not the wizard's own optimism. Also the checklist on the seeded year |
 

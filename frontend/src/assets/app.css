@@ -313,7 +313,8 @@ table.data .numeric {
   color: var(--gray-600);
 }
 
-.field .hint {
+.field .hint,
+.field-inline + .hint {
   font-size: 0.75rem;
   color: var(--gray-400);
 }
@@ -336,11 +337,26 @@ table.data .numeric {
   gap: 0 1rem;
 }
 
+/*
+ * Fields and their button on one line. The space below belongs to the line: a
+ * field that brings its own pushes itself up and leaves the button behind.
+ */
 .field-inline {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
   align-items: flex-end;
+  margin-bottom: 1rem;
+}
+
+.field-inline > .field,
+.field-inline > .checkbox {
+  margin-bottom: 0;
+}
+
+/* Below the line, not in the field - there it would lift the input off it. */
+.field-inline + .hint {
+  margin: -0.75rem 0 1rem;
 }
 
 .checkbox {
