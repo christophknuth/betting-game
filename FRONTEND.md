@@ -147,6 +147,12 @@ Two components carry that now, both in `components/`:
 | Shape | four steps, each writing before the next | status per step with the action inline |
 | Opened by | **Neues Tippjahr** | **öffnen** on a row |
 
+**The year itself is suggested.** [`support/tippYearSuggestion.js`](frontend/src/support/tippYearSuggestion.js)
+fills in the one after the last, December to November, because that is when the syndicate's year
+runs. Another beginning is possible and gets a hint. Where a year is still running, the last step
+offers the new one as its **successor** (B-19), which then starts by itself; on the running year's
+own page `TippYearSuccessor` says what will happen after its last day.
+
 **Periods are computed, not typed.** [`support/betPeriods.js`](frontend/src/support/betPeriods.js)
 turns a template — whole year, halves, quarters, months — into periods that tile the year
 exactly: the first starts on its first day, the last ends on its last, and each begins the day
@@ -374,7 +380,8 @@ frontend/src/
 │   ├── ParticipantScope.vue     note + registration link where the account is nobody yet
 │   ├── TippYearSetupWizard.vue  B-10 → B-14 → B-11 → B-18 in four steps
 │   ├── TippYearChecklist.vue    what is still missing on an existing year
-│   └── TippYearStatusSelect.vue B-18: the status, in the list and on the year
+│   ├── TippYearStatusSelect.vue B-18: the status, in the list and on the year
+│   └── TippYearSuccessor.vue    B-19: which year follows, and what happens without one
 ├── composables/useCommand.js  useCommand, useBatch (n commands) and useQuery
 ├── services/
 │   ├── api.js                 one method per route
@@ -385,7 +392,8 @@ frontend/src/
 │   └── notifications.js       what a command answered, until it is read
 ├── support/
 │   ├── format.js              money in and out, dates, lotto numbers, status labels
-│   └── betPeriods.js          period templates, tiling, B-14 rule checks
+│   ├── betPeriods.js          period templates, tiling, B-14 rule checks
+│   └── tippYearSuggestion.js  the next year, December to November
 ├── assets/app.css             shared design system
 ├── router/index.js
 ├── App.vue
@@ -667,6 +675,9 @@ implementation:
 | `components/WinningsEntry.spec.js` | B-23: which of the two shapes leaves the component — a `totalAmount` alone, or only the winning classes that were filled in, never both — plus the running total, `amountPerRow` times the rows of the class, multiplied in cents. B-27: where no row reached a class there are no fields at all, only the button that closes the draw with a total of zero. B-29: in a distributed year nothing leaves without a reason |
 | `components/PayoutOverview.spec.js` | B-13: whoever has not paid everything is named, with the note that they get less for it, and what the year is still waiting for is said in a sentence rather than left to a disabled button |
 | `components/ShareDeduction.spec.js` | B-04: the participant is told that open fees make their share smaller and by how much, that nothing is left to pay once it is booked, and nothing where none are open |
+| `components/TippYearSuccessor.spec.js` | B-19: only years that may follow are offered, the choice can be taken back, and a year without a successor or a successor without periods is pointed out |
+| `components/TippYearSetupWizard.spec.js` | The next December-to-November year is filled in, another beginning gets a hint, and the new year can be planned as the successor of the running one |
+| `support/tippYearSuggestion.spec.js` | The year after the last one there is, or the one today lies in |
 | `components/PayoutCorrection.spec.js` | B-29: no correction without a reason, and a refused one leaves the text where it is. The fees the distribution settled are offered in case one had been paid, and such a payment needs its day |
 | `views/AdminFeesView.spec.js` | B-13: a fee the distribution settled is marked as that and offers no payment |
 | `components/DrawFields.spec.js` | B-08/B-28: the three fields a draw is, shared by entry and correction — what is already entered is shown, the ids are prefixed so two draws can be open at once, and a change is reported rather than written into the draw |

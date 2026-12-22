@@ -106,6 +106,18 @@ final class GermanMessages
         'This tipp year is already %s' => 'Dieses Tippjahr steht bereits auf „%s"',
         'Unknown tipp year status: %s' => 'Unbekannter Status eines Tippjahres: %s',
 
+        // --- The successor (B-19) -------------------------------------------
+        'This tipp year has no successor' => 'Dieses Tippjahr hat keinen Nachfolger',
+        'The change to %s has already happened' => 'Der Wechsel zu %s hat bereits stattgefunden',
+        'A tipp year cannot follow itself' => 'Ein Tippjahr kann nicht auf sich selbst folgen',
+        '%s already is the successor' => '%s ist bereits der Nachfolger',
+        'Only a planned tipp year can follow another one, this one is %s'
+            => 'Nachfolger kann nur ein geplantes Tippjahr werden; dieses steht auf „%s"',
+        'The successor has to begin after %s, it begins on %s'
+            => 'Der Nachfolger muss nach dem %s beginnen, dieser beginnt am %s',
+        'This tipp year already follows another one'
+            => 'Dieses Tippjahr folgt bereits auf ein anderes',
+
         // --- Draws and winnings ---------------------------------------------
         'The draw has no numbers yet' => 'Für diese Ziehung sind noch keine Zahlen eingetragen',
         'The draw has not been recorded yet' => 'Diese Ziehung ist noch nicht eingetragen',
@@ -241,6 +253,8 @@ final class GermanMessages
         '%s must be an integer' => '%s muss eine ganze Zahl sein',
         // Before the general one, which would otherwise match this too and
         // translate only its second half
+        '%s is required and must be an integer or null'
+            => '%s muss angegeben werden und eine ganze Zahl oder null sein',
         '%s is required and must be a boolean'
             => '%s muss angegeben werden und ein Wahrheitswert sein',
         '%s must be a boolean' => '%s muss ein Wahrheitswert sein',

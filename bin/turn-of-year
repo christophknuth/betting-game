@@ -1,0 +1,50 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Ends an expired tipp year and starts its successor (B-20).
+ *
+ *     docker-compose exec php php bin/turn-of-year
+ *
+ * Meant to be run by a clock - the `scheduler` service does, every hour - and
+ * safe to run at any time, as often as you like and several at once: what has
+ * been done is not due any more.
+ *
+ * Every hour rather than at midnight, because a run that is missed then costs
+ * an hour and not a year.
+ *
+ * Exits 1 when something failed. The next run tries again by itself.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../vendor/autoload.php';
+
+use BettingGame\Infrastructure\DI\Container;
+use BettingGame\Presentation\Console\TurnOfYearRun;
+
+/** @var array<string, mixed> $config */
+$config = require __DIR__ . '/../config/config.php';
+
+try {
+    $run = Container::build($config)->get(TurnOfYearRun::class);
+
+    if (!$run instanceof TurnOfYearRun) {
+        throw new RuntimeException('Container returned no TurnOfYearRun');
+    }
+
+    echo date('Y-m-d H:i') . ' ' . $run->run(new DateTimeImmutable()) . PHP_EOL;
+} catch (Throwable $e) {
+    // With its causes: the container wraps what went wrong while it was building
+    // something, and "Error while retrieving entry" alone does not say that the
+    // database is not up yet.
+    $causes = [];
+
+    for ($cause = $e; $cause !== null; $cause = $cause->getPrevious()) {
+        $causes[] = $cause->getMessage();
+    }
+
+    fwrite(STDERR, 'Turn of the year failed: ' . implode(' <- ', $causes) . PHP_EOL);
+
+    exit(1);
+}

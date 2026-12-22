@@ -186,6 +186,24 @@ final class Input
     }
 
     /**
+     * An integer or an explicit `null`, where null is an instruction of its own.
+     *
+     * Leaving the key out is a mistake then, and must not carry that out.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @throws InvalidInputException
+     */
+    public static function intOrNull(array $data, string $key): ?int
+    {
+        if (!array_key_exists($key, $data)) {
+            throw new InvalidInputException("$key is required and must be an integer or null");
+        }
+
+        return $data[$key] === null ? null : self::int($data, $key);
+    }
+
+    /**
      * @param array<string, mixed> $data
      *
      * @throws InvalidInputException

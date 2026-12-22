@@ -88,6 +88,7 @@ erDiagram
         date end_date
         string status "planned / running / closed / distributed"
         decimal ticket_cost_per_row "cost of one row per draw"
+        int successor_id FK "nullable, UK - the year started once this one is over"
         int version "Optimistic locking"
         datetime created_at
     }

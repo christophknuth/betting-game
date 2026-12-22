@@ -40,6 +40,7 @@ use BettingGame\Infrastructure\Persistence\FeeRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantRepository;
 use BettingGame\Infrastructure\Persistence\TicketRepository;
 use BettingGame\Infrastructure\Persistence\TippYearRepository;
+use BettingGame\Presentation\Console\TurnOfYearRun;
 use BettingGame\Presentation\Controller;
 use BettingGame\Presentation\Controller\HealthController;
 use BettingGame\Presentation\Http\ErrorMapper;
@@ -252,6 +253,7 @@ final class Container
             // Command handlers - autowired from the repository interfaces above
             Command\AddMemberHandler::class => \DI\autowire(),
             Command\AssignBetRowHandler::class => \DI\autowire(),
+            Command\AssignSuccessorHandler::class => \DI\autowire(),
             Command\BookDrawWinnings::class => \DI\autowire(),
             Command\ChangeParticipantStatusHandler::class => \DI\autowire(),
             Command\ChangeTippYearStatusHandler::class => \DI\autowire(),
@@ -269,6 +271,7 @@ final class Container
             Command\RenameParticipantHandler::class => \DI\autowire(),
             Command\SettleOpenFees::class => \DI\autowire(),
             Command\SubmitTicketHandler::class => \DI\autowire(),
+            Command\TurnOfYearHandler::class => \DI\autowire(),
 
             // Query handlers
             Query\GetBetPeriodsHandler::class => \DI\autowire(),
@@ -315,6 +318,9 @@ final class Container
             },
 
             Kernel::class => \DI\autowire(),
+
+            // The clock's way in (B-20), beside HTTP's
+            TurnOfYearRun::class => \DI\autowire(),
         ]);
 
         return new PsrContainer($builder->build());

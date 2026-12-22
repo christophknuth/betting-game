@@ -111,7 +111,7 @@ A rejected unique key is a business rule saying no — not a database error.
 
 ## Endpoints
 
-32 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
+33 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
 
 ### Participant — read only
 
@@ -155,6 +155,7 @@ that subject, so no attribute has to be set in the realm by hand.
 | `PUT /admin/draws/{drawId}/winnings` | B-09 record the winnings of a draw, B-27 also with `0.00` |
 | `GET` / `POST /admin/tipp-years` | B-10 tipp years |
 | `PUT /admin/tipp-years/{id}/status` | B-18 set the status — every transition, but only one running year |
+| `PUT /admin/tipp-years/{id}/successor` | B-19 set or remove the year that follows — `bin/turn-of-year` makes the change (B-20) |
 | `GET` / `POST /admin/tipp-years/{id}/bet-periods` | B-14 bet periods |
 | `POST /admin/tipp-years/{id}/members` | B-11 add participants |
 | `POST /admin/tipp-years/{id}/tickets` | B-12 submit the ticket |
@@ -338,10 +339,10 @@ the full stack.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 290 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 29 files, 317 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 27 files, 297 test methods — domain logic, value objects, JWT, HTTP helpers | none |
+| `tests/Integration` | 30 files, 354 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-607 test methods, which PHPUnit reports as **641 tests** — a data provider counts each of its
+651 test methods, which PHPUnit reports as **685 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite
@@ -350,7 +351,7 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 
 - **PHPStan level 10** on `src`, clean (`phpstan.neon`, `treatPhpDocTypesAsCertain: false`)
 - **PSR-12**, `declare(strict_types=1);` in every file
-- 197 files under `src/`, one class per file
+- 205 files under `src/`, one class per file
 
 ## Dependencies
 

@@ -110,6 +110,14 @@
       </table>
     </div>
 
+    <!-- B-19, B-20. A distributed year is done; what follows it is on its way -->
+    <TippYearSuccessor
+      v-if="year.status !== 'distributed'"
+      :year="year"
+      :years="years.data?.tippYears ?? []"
+      @changed="reload"
+    />
+
     <!--
       Below here is running operations, not setup: a ticket is submitted every
       month and the distribution happens once at the end. Keeping them in the
@@ -295,6 +303,7 @@ import PayoutCorrection from '@/components/PayoutCorrection.vue'
 import PayoutOverview from '@/components/PayoutOverview.vue'
 import TippYearChecklist from '@/components/TippYearChecklist.vue'
 import TippYearStatusSelect from '@/components/TippYearStatusSelect.vue'
+import TippYearSuccessor from '@/components/TippYearSuccessor.vue'
 import api from '@/services/api'
 import { useCommand, useQuery } from '@/composables/useCommand'
 import { formatAmount, formatDate } from '@/support/format'

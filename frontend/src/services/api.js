@@ -217,6 +217,11 @@ export default {
       return client.put(`/admin/tipp-years/${tippYearId}/status`, data, command(idempotencyKey))
     },
 
+    // B-19. `{ successorId }`, null to take it away again.
+    assignSuccessor(tippYearId, data, idempotencyKey) {
+      return client.put(`/admin/tipp-years/${tippYearId}/successor`, data, command(idempotencyKey))
+    },
+
     getBetPeriods(tippYearId) {
       return client.get(`/admin/tipp-years/${tippYearId}/bet-periods`)
     },

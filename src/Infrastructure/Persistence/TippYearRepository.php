@@ -98,6 +98,24 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
         return $row === null ? null : $this->toAggregate($row);
     }
 
+    public function findWaitingSuccessor(DateTimeImmutable $today): ?TippYear
+    {
+        // A planned year has not even begun, so it cannot have been followed
+        $row = $this->db->fetchOne(
+            "
+            SELECT s.*
+            FROM tipp_year y
+            JOIN tipp_year s ON s.tipp_year_id = y.successor_id
+            WHERE y.status <> 'planned' AND y.end_date < ? AND s.status = 'planned'
+            ORDER BY s.start_date
+            LIMIT 1
+            ",
+            [$today->format('Y-m-d')]
+        );
+
+        return $row === null ? null : $this->toAggregate($row);
+    }
+
     /** @return list<DateRange> */
     public function existingRanges(?int $excludeId = null): array
     {
@@ -129,6 +147,8 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                 y.*,
                 (SELECT COUNT(*) FROM membership m
                   WHERE m.tipp_year_id = y.tipp_year_id AND m.status = 'active') AS member_count,
+                (SELECT COUNT(*) FROM bet_period b
+                  WHERE b.tipp_year_id = y.tipp_year_id) AS bet_period_count,
                 (SELECT COUNT(*) FROM ticket t
                   WHERE t.tipp_year_id = y.tipp_year_id) AS ticket_count,
                 (SELECT COUNT(*) FROM draw d
@@ -300,7 +320,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                 UPDATE tipp_year
                 SET name = ?, start_date = ?, end_date = ?, status = ?,
                     ticket_cost_per_row = ?, processing_fee_single_week = ?,
-                    processing_fee_multi_week = ?, version = ?
+                    processing_fee_multi_week = ?, successor_id = ?, version = ?
                 WHERE tipp_year_id = ?
                 ',
                 [
@@ -311,6 +331,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                     $tippYear->ticketCostPerRow(),
                     $tippYear->processingFees()->singleWeek(),
                     $tippYear->processingFees()->multiWeek(),
+                    $tippYear->successorId(),
                     $version,
                     $tippYear->id(),
                 ]
@@ -450,7 +471,8 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                 Row::nullableFloat($row, 'processing_fee_multi_week') ?? 0.0
             ),
             createdAt: new DateTimeImmutable(Row::string($row, 'created_at')),
-            version: Row::int($row, 'version')
+            version: Row::int($row, 'version'),
+            successorId: Row::nullableInt($row, 'successor_id')
         );
     }
 }

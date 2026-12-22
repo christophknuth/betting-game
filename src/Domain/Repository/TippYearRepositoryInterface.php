@@ -33,6 +33,12 @@ interface TippYearRepositoryInterface
     public function findRunning(): ?TippYear;
 
     /**
+     * B-20: the planned year whose turn it is, because the one it follows is
+     * over - the earliest, should there ever be several.
+     */
+    public function findWaitingSuccessor(DateTimeImmutable $today): ?TippYear;
+
+    /**
      * The ranges a new tipp year has to be checked against.
      *
      * @return list<DateRange>

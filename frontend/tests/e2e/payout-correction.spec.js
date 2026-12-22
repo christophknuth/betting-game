@@ -15,17 +15,15 @@ test.use({ locale: 'de-DE' })
  */
 test('a distribution is booked, and corrected with a reason (B-13, B-29)', async ({ page, browser }) => {
   const adminToken = await token('admin', 'admin123')
-  const { tippYearId, drawId } = await seedTippYear(
-    command(adminToken),
-    await previousFreeYear(adminToken)
-  )
+  const calendarYear = await previousFreeYear(adminToken)
+  const { tippYearId, drawId } = await seedTippYear(command(adminToken), calendarYear)
 
   await loginAs(page, 'admin', 'admin123')
   await enterAdmin(page)
   await page.goto(`/admin/tipp-years/${tippYearId}`)
 
   // 50.00 won, 25.00 each - and nobody has paid the 1.20 for the ticket
-  await expect(page.locator('.state.warning')).toContainText('nicht alle Gebühren bezahlt')
+  await expect(page.locator('.state.warning', { hasText: 'nicht alle Gebühren bezahlt' })).toBeVisible()
   await expect(page.locator('tr', { hasText: 'Test User' })).toContainText('23,80')
 
   await page.getByRole('checkbox', { name: /Ja, ausschütten/ }).check()
@@ -57,4 +55,17 @@ test('a distribution is booked, and corrected with a reason (B-13, B-29)', async
   await participant.getByLabel('Tippjahr').selectOption(String(tippYearId))
   await expect(participant.locator('.figure')).toHaveText(/38,80/)
   await expect(participant.locator('.state.warning')).toContainText('von 40,00 € auf 38,80 €')
+
+  // Taken off, the fee is settled and nobody is asked for it again
+  await navigateTo(participant, 'Gebühren', '/fees')
+  await participant.getByLabel('Tippjahr').selectOption(String(tippYearId))
+  await expect(participant.locator('tbody .badge')).toHaveText('mit Ausschüttung verrechnet')
+
+  // It had been paid in time after all, only nobody had booked it
+  await page.goto(`/admin/tipp-years/${tippYearId}`)
+  await page.getByLabel('Begründung').fill('Im Januar bar bezahlt')
+  await page.getByRole('checkbox', { name: /Test User/ }).check()
+  await page.getByLabel('bezahlt am').fill(`${calendarYear}-01-05`)
+  await page.getByRole('button', { name: 'Anteile neu berechnen' }).click()
+  await expect(page.locator('tr', { hasText: 'Test User' })).toContainText(/–\s*40,00/)
 })

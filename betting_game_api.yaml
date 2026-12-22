@@ -989,6 +989,53 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
 
+  /admin/tipp-years/{tippYearId}/successor:
+    put:
+      tags:
+        - Admin - Tipp Year
+      summary: Assign the successor of a tipp year (B-19)
+      description: |
+        Settles which year runs next (CQRS command). `null` removes it again.
+
+        The change itself is not made here: once the year's last day is over, a run that
+        takes place every hour closes it and starts the successor (B-20). A successor
+        without bet periods is left waiting until it has some. Nothing is distributed.
+
+        `409` when the successor is not `planned`, does not lie after the year, or already
+        follows another one, when the change has already been made - and when nothing would
+        change.
+      operationId: assignTippYearSuccessor
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TippYearIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignSuccessorCommand'
+      responses:
+        '202':
+          description: Successor accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
   /admin/tipp-years/{tippYearId}/bet-periods:
     get:
       tags:
@@ -1928,6 +1975,13 @@ components:
           type: number
           format: decimal
           description: Fee per Spielauftrag running longer than one week
+        successorId:
+          type: integer
+          nullable: true
+          description: The tipp year that is started once this one is over (B-19)
+        betPeriodCount:
+          type: integer
+          description: Without at least one, B-20 does not start the year
         memberCount:
           type: integer
         ticketCount:
@@ -2320,6 +2374,16 @@ components:
           description: |
             The target status. Every transition is allowed; only a second running tipp year
             and setting the status that is already set are rejected.
+
+    AssignSuccessorCommand:
+      type: object
+      required:
+        - successorId
+      properties:
+        successorId:
+          type: integer
+          nullable: true
+          description: The planned tipp year that follows, or null for none
 
     AddMemberCommand:
       type: object

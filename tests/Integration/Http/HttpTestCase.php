@@ -98,6 +98,7 @@ abstract class HttpTestCase extends ApplicationTestCase
                 $this->distributePayout(),
                 $this->correctPayout(),
                 $this->changeTippYearStatusHandler(),
+                $this->assignSuccessor(),
                 $this->getTippYears(),
                 $this->getBetPeriods(),
                 $this->getPayout()

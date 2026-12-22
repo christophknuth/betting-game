@@ -64,6 +64,9 @@ final class ConstraintMessages
         // B-18: at most one running tipp year, through the running_marker column
         'uk_single_running_year' => 'Another tipp year is already running',
 
+        // B-19: a tipp year follows at most one other
+        'uk_successor' => 'This tipp year already follows another one',
+
         // B-21: a display name is not unique, but the account behind it is
         'uk_user' => 'This account is already linked to a participant',
 

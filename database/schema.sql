@@ -96,6 +96,7 @@ CREATE TABLE tipp_year (
         COMMENT 'Fee for a Spielauftrag covering at most one week',
     processing_fee_multi_week DECIMAL(10, 2) NOT NULL DEFAULT 0.00
         COMMENT 'Fee for a Spielauftrag running longer than one week',
+    successor_id INT NULL COMMENT 'The tipp year that starts when this one is over',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     version INT DEFAULT 0 COMMENT 'Optimistic locking',
     -- 1 while the year is running, NULL otherwise. Equal NULLs do not collide
@@ -104,6 +105,10 @@ CREATE TABLE tipp_year (
     running_marker TINYINT GENERATED ALWAYS AS (IF(status = 'running', 1, NULL)) STORED,
     UNIQUE KEY uk_single_running_year (running_marker)
         COMMENT 'Enforces: at most one tipp year is running at a time',
+    UNIQUE KEY uk_successor (successor_id)
+        COMMENT 'Enforces: a tipp year follows at most one other',
+    CONSTRAINT fk_tipp_year_successor
+        FOREIGN KEY (successor_id) REFERENCES tipp_year(tipp_year_id) ON DELETE SET NULL,
     INDEX idx_status (status),
     INDEX idx_period (start_date, end_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -311,7 +316,7 @@ CREATE TABLE payout_share (
     gross_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00
         COMMENT 'Share of the winnings before open fees were taken off',
     outstanding_fees DECIMAL(12, 2) NOT NULL DEFAULT 0.00
-        COMMENT 'Fees of the year not paid when it was booked',
+        COMMENT 'Fees of the year still open when it was booked',
     amount DECIMAL(12, 2) NOT NULL COMMENT 'What is paid out: gross less open fees, never below zero',
     payment_status ENUM('open', 'paid') DEFAULT 'open',
     paid_at DATETIME NULL,

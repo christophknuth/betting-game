@@ -198,15 +198,16 @@ in this order.
 - B-25: an inactive participant is refused by **B-11** (`409`) and left out of `GET /admin/participants?active=true`, which is what the pickers ask for. The roster itself shows everybody — otherwise nobody could be brought back
 - B-25: `isActive` is required on the status route. A body without it would deactivate somebody by default, which is not a request anybody made
 
-## Turn of the year — specified, not implemented yet
+## Turn of the year
 
 Both stories build on B-18 and belong together: B-19 defines *what* runs next, B-20 makes the
-change unattended.
+change unattended. The syndicate's year runs from **December to November**; the form suggests
+that and says so when a year begins at another time, but nothing enforces it.
 
 | ID | Story | Endpoint | Data model | Status |
 |---|---|---|---|---|
-| **B-19** | As an **administrator** I want to assign a successor to a running tipp year, so that it is settled which year runs next. | `PUT /admin/tipp-years/{id}/successor` | **TippYear**, new column `successor_id` | 🔵 |
-| **B-20** | As an **operator** I want an expired tipp year to be ended automatically and the configured successor to be started, so that the change does not depend on a manual booking. | no endpoint — a scheduled run | **TippYear** | 🔵 |
+| **B-19** | As an **administrator** I want to assign a successor to a running tipp year, so that it is settled which year runs next. | `PUT /admin/tipp-years/{id}/successor` | **TippYear**, column `successor_id` | 🟢 |
+| **B-20** | As an **operator** I want an expired tipp year to be ended automatically and the configured successor to be started, so that the change does not depend on a manual booking. | no endpoint — `bin/turn-of-year`, run every hour | **TippYear** | 🟢 |
 
 **Acceptance criteria:**
 
@@ -219,14 +220,18 @@ change unattended.
 - B-20: distribution does **not** happen automatically. B-13 demands an explicit confirmation — that stays a human decision
 - B-20: the run writes into the command history like any other write, so that it is recognisable afterwards that an automation made the booking and not an administrator
 
-**Open design questions:**
+**What was decided:**
 
-- Where does B-20 run? A cron in the `php` container is the obvious thing; an endpoint
-  triggered by an external scheduler would be more testable and more visible in operation.
-- What happens to an expired year **without** a successor? Proposal: close it and start
-  nothing — then operations come to a halt and get noticed, instead of quietly carrying on.
-- What if the successor has no bet periods yet? Then it would accept tickets, but no row
-  would be valid. Presumably B-20 should not start it in that case.
+- **It runs in a container of its own**, `scheduler`: the application's image with a loop in
+  place of the server, once an hour. A run that is missed costs an hour, and no endpoint has
+  to be guarded. The history names `system:turn-of-year` where an administrator's name would be
+- **An expired year without a successor is closed, and nothing is started.** Operations come
+  to a halt and get noticed, instead of quietly carrying on
+- **A successor without bet periods is not started.** It would accept tickets, but no row
+  would be valid. The old year is closed all the same, the log says what is missing, and the
+  first run after the periods exist starts it. The same goes for one that another running year
+  blocks
+- **A run with nothing to do leaves no trace** — 24 entries a day would bury the one that counts
 
 ## Cross-cutting
 
@@ -321,8 +326,8 @@ the ticket, and nobody was registered.
 **Who did what (OPS-03).** Every event a command writes carries its `commandId` as
 `causation_id` and the name of whoever issued it, and `command_log.issued_by` holds the same
 name. The Kernel announces both in the `CommandContext`, and the event store reads them there. A
-caller that does not come over HTTP does the same — that is how B-20 will be told apart from an
-administrator. Events from before carry neither.
+caller that does not come over HTTP does the same — that is how B-20, which signs as
+`system:turn-of-year`, is told apart from an administrator. Events from before carry neither.
 
 The response's `commandId` is the primary key in `command_log` — the handler does create one
 of its own, but the kernel overwrites it with the logged one so that `GET /commands/{id}`
@@ -408,9 +413,9 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 607 test methods (290 unit, 317 integration), which PHPUnit reports as 641 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 651 test methods (297 unit, 354 integration), which PHPUnit reports as 685 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
-| [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 25 paths, 28 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
+| [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 27 paths, 32 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
 
 ---
@@ -419,7 +424,7 @@ model.
 
 | Stage | Stories | Done |
 |---|---|---|
-| Base | 29 | **27** — open are B-19 and B-20, the turn of the year |
+| Base | 29 | **29** — all |
 | E1 | 9 | 1 — E1-01 (self-registration) |
 | E2 | 7 | partly present, but no longer routed |
 | Operations | 4 | **4** — all |
@@ -453,6 +458,8 @@ mainly the infrastructure that is usable for the base version, not the domain lo
 | B-13 | `POST /admin/tipp-years/{id}/payout` | `DistributePayoutHandler` | — |
 | B-29 | `PUT /admin/tipp-years/{id}/payout` | `CorrectPayoutHandler` | — |
 | B-18 | `PUT /admin/tipp-years/{id}/status` | `ChangeTippYearStatusHandler` | — |
+| B-19 | `PUT /admin/tipp-years/{id}/successor` | `AssignSuccessorHandler` | — |
+| B-20 | `bin/turn-of-year` | `TurnOfYearHandler` | — |
 | B-14 | `POST`/`GET /admin/tipp-years/{id}/bet-periods` | `CreateBetPeriodHandler` | `GetBetPeriodsHandler` |
 | B-21 | `POST`/`GET /admin/participants` | `CreateParticipantHandler` | `GetParticipantsHandler` |
 | B-25 | `PUT /admin/participants/{id}`, `…/status` | `RenameParticipantHandler`, `ChangeParticipantStatusHandler` | — |
@@ -564,8 +571,8 @@ one.
 
 ## Tests
 
-607 test methods (290 unit across 27 files, 317 integration across 29 files), which PHPUnit
-reports as 641 tests because a data provider counts each of its data sets. The integration
+651 test methods (297 unit across 27 files, 354 integration across 30 files), which PHPUnit
+reports as 685 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 

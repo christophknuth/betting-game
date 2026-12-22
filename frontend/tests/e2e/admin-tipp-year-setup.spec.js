@@ -16,7 +16,7 @@ import { loginAs, enterAdmin, readFixture } from './fixtures'
  */
 test.describe('admin sets up a tipp year (B-10, B-14, B-11)', () => {
   test('the wizard creates a year, its quarters and its members', async ({ page }) => {
-    const { wizardYear } = readFixture()
+    const { tippYearId, wizardYear } = readFixture()
     const name = `Assistent ${wizardYear}`
 
     await loginAs(page, 'admin', 'admin123')
@@ -73,6 +73,22 @@ test.describe('admin sets up a tipp year (B-10, B-14, B-11)', () => {
     await expect(periodRows).toHaveCount(4)
     await expect(periodRows.first()).toContainText('01.01.')
     await expect(periodRows.last()).toContainText('31.12.')
+
+    // --- B-19: it can follow the seeded year ------------------------------
+    //
+    // And is taken away again: left in place, a stack that lives into the next
+    // year would start it by itself, and a running year breaks the global setup.
+    await page.goto(`/admin/tipp-years/${tippYearId}`)
+    const successor = page.locator('.card:has(h3:text-is("Nachfolger"))')
+    await expect(successor.locator('.state.warning')).toContainText('Noch kein Nachfolger festgelegt')
+
+    await successor.getByLabel('Nächstes Tippjahr').selectOption({ label: name })
+    await successor.getByRole('button', { name: 'Speichern' }).click()
+    await expect(successor.locator('.state.note')).toContainText(`${name} automatisch gestartet`)
+
+    await successor.getByLabel('Nächstes Tippjahr').selectOption({ label: 'keiner' })
+    await successor.getByRole('button', { name: 'Speichern' }).click()
+    await expect(successor.locator('.state.warning')).toContainText('Noch kein Nachfolger festgelegt')
   })
 
   test('the checklist reports what is still missing on an existing year', async ({ page }) => {

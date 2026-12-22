@@ -9,6 +9,7 @@ The application uses a modern, high-performance Docker stack:
 | Service | Image | Port | Description |
 |---------|-------|------|-------------|
 | **PHP** | `php:8.4-fpm-alpine` (built from `docker/Dockerfile.php`) | 9000 (internal) | PHP-FPM with OPcache optimization |
+| **Scheduler** | the same as PHP | — | Runs `bin/turn-of-year` every hour (B-20) |
 | **Caddy** | `caddy:2.11-alpine` | 8080, 8443 | Modern web server with auto-HTTPS |
 | **MariaDB** | `mariadb:11.4` | 3306 | Latest stable database |
 | **PHPMyAdmin** | `phpmyadmin:latest` | 8081 | Database management UI |
@@ -118,6 +119,19 @@ functions, which capture implicitly. See AGENTS.md section 9.
 `var/cache` holds the compiled container and the JWKS cache and must be writable by the
 image's user. The entrypoint checks this and refuses to start rather than letting every
 authenticated route fail as a 500 later.
+
+### The turn of the year
+
+The `scheduler` service ends an expired tipp year and starts its successor (B-20). It is the
+application's image once more, with a loop in place of the server:
+
+```bash
+docker-compose logs scheduler                      # what the last runs did
+docker-compose exec php php bin/turn-of-year       # now instead of within the hour
+```
+
+It tries again after a minute when a run failed, which on a first start it does until the
+database is up and migrated. One instance is enough, and several do no harm.
 
 ### Schema changes
 
@@ -497,8 +511,8 @@ docker-compose exec caddy nc -z php 9000                       # network reachab
 curl http://localhost:8080/health                              # API answers?
 ```
 
-Expected containers: `betting-game-caddy`, `-php`, `-db`, `-frontend`, `-phpmyadmin`,
-`-keycloak`, `-keycloak-db`.
+Expected containers: `betting-game-caddy`, `-php`, `-scheduler`, `-db`, `-frontend`,
+`-phpmyadmin`, `-keycloak`, `-keycloak-db`.
 
 ### Known configuration pitfalls
 

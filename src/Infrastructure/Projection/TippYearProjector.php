@@ -25,6 +25,8 @@ final class TippYearProjector implements Projector
 
     public const EVENT_STATUS_CHANGED = 'tipp_year.status_changed';
 
+    public const EVENT_SUCCESSOR_ASSIGNED = 'tipp_year.successor_assigned';
+
     public const EVENT_MEMBER_ADDED = 'tipp_year.member_added';
 
     public const EVENT_PAYOUT_DISTRIBUTED = 'tipp_year.payout_distributed';
@@ -46,6 +48,7 @@ final class TippYearProjector implements Projector
         return [
             self::EVENT_CREATED,
             self::EVENT_STATUS_CHANGED,
+            self::EVENT_SUCCESSOR_ASSIGNED,
             self::EVENT_MEMBER_ADDED,
             self::EVENT_PAYOUT_DISTRIBUTED,
             self::EVENT_PAYOUT_CORRECTED,
@@ -78,6 +81,15 @@ final class TippYearProjector implements Projector
                 'UPDATE tipp_year SET status = ?, version = ? WHERE tipp_year_id = ?',
                 [
                     Row::string($data, 'to_status'),
+                    $record->version,
+                    Row::int($data, 'tipp_year_id'),
+                ]
+            ),
+            // The successor exists by then: it had to, when it was assigned
+            self::EVENT_SUCCESSOR_ASSIGNED => $this->db->execute(
+                'UPDATE tipp_year SET successor_id = ?, version = ? WHERE tipp_year_id = ?',
+                [
+                    Row::nullableInt($data, 'successor_id'),
                     $record->version,
                     Row::int($data, 'tipp_year_id'),
                 ]
