@@ -65,6 +65,12 @@ describe('PayoutOverview', () => {
     expect(rows[2]).toMatch(/Cara.*inaktiv.*3,00 €.*9,60 €.*0,00 €/)
   })
 
+  it('says that the distribution settles what was open', () => {
+    expect(plain(mountOverview().find('.state.warning'))).toContain('gelten mit der Ausschüttung als beglichen')
+    expect(plain(mountOverview({ distributed: true }).find('.state.warning')))
+      .toContain('gelten seit der Ausschüttung als beglichen')
+  })
+
   it('says nothing about debts where there are none', () => {
     expect(mountOverview({ shares: [ANNA], totalWithheld: 0 }).find('.state.warning').exists()).toBe(false)
   })

@@ -64,6 +64,9 @@
           <option value="waived">
             erlassen
           </option>
+          <option value="offset">
+            mit Ausschüttung verrechnet
+          </option>
         </select>
       </div>
       <button
@@ -157,7 +160,10 @@
           </td>
           <td>{{ fee.bookedBy ?? '–' }}</td>
           <td>
+            <!-- Settled with the distribution, it takes no payment any more.
+                 One made before that goes in on the year's page (B-29). -->
             <button
+              v-if="fee.paymentStatus !== 'offset'"
               class="btn-link"
               @click="open(fee)"
             >

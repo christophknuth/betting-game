@@ -187,7 +187,89 @@ final class PayoutTest extends HttpTestCase
         self::assertSame(0.0, $overview['shares'][2]['outstandingFees']);
     }
 
-    /** Booked, it shows what was booked - a fee paid afterwards does not move it. */
+    // --- B-13: a distribution settles the year's fees ---
+
+    /** Taken off the share is as good as paid: nobody is asked for it again. */
+    public function testADistributionSettlesTheFeesItTookOff(): void
+    {
+        $this->settleFee(self::ANNA, ['paymentStatus' => 'paid']);
+        $this->settleFee(self::BEN, ['paymentStatus' => 'waived', 'note' => 'Jubiläum']);
+
+        $this->distribute();
+
+        self::assertSame(['offset', 'paid'], $this->feeStatusesOf(self::ANNA), 'what was paid stays paid');
+        self::assertSame(['offset', 'waived'], $this->feeStatusesOf(self::BEN));
+        self::assertSame(['offset'], $this->feeStatusesOf(self::CARA), 'somebody inactive just the same');
+
+        $seen = $this->send('GET', '/participants/' . self::CARA . '/fees', $this->token(self::CARA))->data();
+        self::assertSame(['totalCharged' => 9.6, 'totalOpen' => 0.0, 'openCount' => 0], $seen['summary']);
+    }
+
+    public function testASettledFeeSaysWhenAndByWhom(): void
+    {
+        $this->distribute();
+
+        $response = $this->send(
+            'GET',
+            "/admin/fees?tippYearId={$this->tippYearId}&paymentStatus=offset",
+            $this->admin
+        );
+        $fees = $response->data()['fees'];
+        self::assertIsArray($fees);
+        self::assertCount(5, $fees);
+        self::assertIsArray($fees[0]);
+        self::assertSame('kassenwart', $fees[0]['bookedBy']);
+        self::assertNotNull($fees[0]['paidAt']);
+    }
+
+    /** The share stops at zero, and so does the debt: a distribution ends the year. */
+    public function testWhatTheShareDidNotCoverIsNotOwedAnyMoreEither(): void
+    {
+        $this->accepted($this->put("/admin/draws/{$this->januaryDraw}/winnings", ['totalAmount' => 9.00]));
+
+        $this->distribute();
+
+        self::assertSame(0.0, $this->shares()[self::CARA], '3.00 won, 9.60 owed');
+        self::assertSame(['offset'], $this->feeStatusesOf(self::CARA));
+    }
+
+    /** They would pay an amount to have it handed straight back to them. */
+    public function testASettledFeeTakesNoPayment(): void
+    {
+        $this->distribute();
+        $feeId = $this->januaryFeeOf(self::CARA);
+
+        foreach ([['paymentStatus' => 'paid'], ['paymentStatus' => 'waived', 'note' => 'zu spät']] as $payment) {
+            $response = $this->put("/admin/fees/$feeId/payment", $payment);
+
+            self::assertSame(409, $response->statusCode());
+            self::assertIsString($response->data()['message']);
+            self::assertStringContainsString('settled with the distribution', $response->data()['message']);
+        }
+
+        self::assertSame(['offset'], $this->feeStatusesOf(self::CARA));
+    }
+
+    /** Only the distribution settles a fee this way; nobody books it by hand. */
+    public function testAFeeCannotBeSettledThatWayByHand(): void
+    {
+        $feeId = $this->januaryFeeOf(self::CARA);
+
+        self::assertSame(400, $this->put("/admin/fees/$feeId/payment", ['paymentStatus' => 'offset'])->statusCode());
+        self::assertSame(['open'], $this->feeStatusesOf(self::CARA));
+    }
+
+    public function testARefusedDistributionSettlesNothing(): void
+    {
+        self::assertSame(
+            409,
+            $this->post("/admin/tipp-years/{$this->tippYearId}/payout", ['confirm' => true])->statusCode(),
+            'the year is still running'
+        );
+
+        self::assertSame(['open'], $this->feeStatusesOf(self::CARA));
+    }
+
     public function testTheOverviewOfADistributedYearIsTheBookedOne(): void
     {
         $this->setYearStatus('closed');
@@ -195,7 +277,7 @@ final class PayoutTest extends HttpTestCase
             "/admin/tipp-years/{$this->tippYearId}/payout",
             ['confirm' => true, 'note' => 'Jahresabschluss 2025']
         ));
-        $this->settleEveryFee();
+        $this->changeWinningsBehindTheDistribution(900.00);
 
         $overview = $this->overview();
 
@@ -385,15 +467,98 @@ final class PayoutTest extends HttpTestCase
         );
     }
 
-    /** Nothing was read wrongly here - somebody paid after the fact. */
+    /** Nothing was read wrongly here - somebody was marked inactive who was not. */
     public function testACorrectionWithoutNewWinningsWorksTheSharesOutAgain(): void
     {
         $this->distribute();
-        $this->settleFee(self::CARA, ['paymentStatus' => 'paid']);
+        $this->accepted($this->put('/admin/participants/' . self::CARA . '/status', ['isActive' => true]));
 
-        $this->accepted($this->correct(['reason' => 'Cara hat nachgezahlt']));
+        $this->accepted($this->correct(['reason' => 'Cara war gar nicht ausgetreten']));
+
+        // 63.34, 63.33 and 63.33, less what each of them owed all along
+        self::assertSame([self::ANNA => 44.14, self::BEN => 44.13, self::CARA => 53.73], $this->shares());
+    }
+
+    /**
+     * The mistake behind a deduction: the money was there in time, and nobody
+     * had booked it.
+     */
+    public function testAPaymentNobodyBookedComesInWithTheCorrection(): void
+    {
+        $this->distribute();
+        $feeId = $this->januaryFeeOf(self::CARA);
+
+        $this->accepted($this->correct([
+            'reason' => 'Cara hatte im Januar bar bezahlt',
+            'payments' => [['feeId' => $feeId, 'paidAt' => '2025-01-15']],
+        ]));
 
         self::assertSame([self::ANNA => 60.8, self::BEN => 60.8, self::CARA => 30.0], $this->shares());
+        self::assertSame(['paid'], $this->feeStatusesOf(self::CARA));
+        self::assertSame('2025-01-15', $this->fees->find($feeId)?->paidAt()?->format('Y-m-d'));
+        self::assertSame(['offset', 'offset'], $this->feeStatusesOf(self::ANNA), 'the others are not touched');
+        self::assertSame([$feeId], $this->events('tipp_year.payout_corrected')[0]['fee_ids']);
+    }
+
+    /** After it there is nothing left to pay, so such a date is a slip. */
+    public function testAPaymentFromAfterTheDistributionIsRefused(): void
+    {
+        $this->distribute();
+        $tooLate = (new DateTimeImmutable('+2 days'))->format('Y-m-d');
+
+        $response = $this->correct([
+            'reason' => 'Cara hat nachgezahlt',
+            'payments' => [['feeId' => $this->januaryFeeOf(self::CARA), 'paidAt' => $tooLate]],
+        ]);
+
+        self::assertSame(409, $response->statusCode());
+        self::assertSame(['offset'], $this->feeStatusesOf(self::CARA));
+        self::assertSame(20.4, $this->shares()[self::CARA]);
+    }
+
+    public function testOnlyAFeeThatWasTakenOffCanBeCorrectedToPaid(): void
+    {
+        $this->settleFee(self::ANNA, ['paymentStatus' => 'paid']);
+        $this->distribute();
+
+        self::assertSame(409, $this->correct([
+            'reason' => 'War schon gebucht',
+            'payments' => [['feeId' => $this->januaryFeeOf(self::ANNA), 'paidAt' => '2025-01-15']],
+        ])->statusCode());
+    }
+
+    public function testAPaymentHasToBelongToTheYear(): void
+    {
+        $this->distribute();
+        $feeId = $this->januaryFeeOf(self::CARA);
+        $other = $this->accepted($this->post('/admin/tipp-years', [
+            'name' => 'Tippjahr 2024',
+            'startDate' => '2024-01-01',
+            'endDate' => '2024-12-31',
+            'ticketCostPerRow' => 1.20,
+        ]));
+        $this->db->execute('UPDATE ticket SET tipp_year_id = ? WHERE ticket_id = ?', [$other, $this->januaryTicket]);
+
+        $response = $this->correct([
+            'reason' => 'Falsches Jahr',
+            'payments' => [['feeId' => $feeId, 'paidAt' => '2025-01-15']],
+        ]);
+
+        self::assertSame(409, $response->statusCode());
+        self::assertSame("Fee $feeId does not belong to tipp year {$this->tippYearId}", $response->data()['message']);
+    }
+
+    public function testAMalformedPaymentIs400(): void
+    {
+        $this->distribute();
+        $feeId = $this->januaryFeeOf(self::CARA);
+        $payment = ['feeId' => $feeId, 'paidAt' => '2025-01-15'];
+
+        foreach ([[['feeId' => $feeId]], [['paidAt' => '2025-01-15']], ['x'], 'x', [$payment, $payment]] as $payments) {
+            self::assertSame(400, $this->correct(['reason' => 'Bar', 'payments' => $payments])->statusCode());
+        }
+
+        self::assertSame(['offset'], $this->feeStatusesOf(self::CARA));
     }
 
     public function testTheWinningsOfACorrectionCanBeGivenPerClass(): void
@@ -425,9 +590,29 @@ final class PayoutTest extends HttpTestCase
 
         $this->projections()->rebuild('tipp_year_read_model');
 
-        // 60.00, 60.00 and 10.00, less the 19.20 two of them still owe
+        // 60.00, 60.00 and 10.00, less the 19.20 two of them had not paid
         self::assertSame([self::ANNA => 40.8, self::BEN => 40.8, self::CARA => 10.0], $this->shares());
         self::assertSame($before, $this->payoutRows());
+    }
+
+    /** The log is immutable, and older corrections say nothing about fees. */
+    public function testACorrectionFromBeforeFeesWereSettledCanStillBeReplayed(): void
+    {
+        $this->distribute();
+        $this->accepted($this->correct([
+            'reason' => 'Quote falsch abgelesen',
+            'draws' => [['drawId' => $this->februaryDraw, 'totalAmount' => 120.00]],
+        ]));
+        $this->db->execute(
+            "UPDATE event_store SET event_data = JSON_REMOVE(event_data, '$.fee_ids')
+             WHERE event_type = 'tipp_year.payout_corrected'"
+        );
+        $before = $this->shares();
+
+        $this->projections()->rebuild('tipp_year_read_model');
+
+        self::assertSame($before, $this->shares());
+        self::assertSame(['offset'], $this->feeStatusesOf(self::CARA));
     }
 
     public function testACorrectionNeedsAReason(): void
@@ -599,9 +784,24 @@ final class PayoutTest extends HttpTestCase
      */
     private function settleFee(int $participantId, array $payment): void
     {
+        $this->accepted($this->put("/admin/fees/{$this->januaryFeeOf($participantId)}/payment", $payment));
+    }
+
+    private function januaryFeeOf(int $participantId): int
+    {
         $fee = $this->fees->findByParticipantAndTicket($participantId, $this->januaryTicket);
         self::assertNotNull($fee);
-        $this->accepted($this->put("/admin/fees/{$fee->id()}/payment", $payment));
+
+        return $fee->id();
+    }
+
+    /** @return list<string> the most recent ticket first */
+    private function feeStatusesOf(int $participantId): array
+    {
+        return array_map(
+            static fn (array $fee): string => Row::string($fee, 'payment_status'),
+            $this->fees->findByParticipant($participantId)
+        );
     }
 
     private function changeWinningsBehindTheDistribution(float $amount): void

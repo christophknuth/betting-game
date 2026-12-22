@@ -423,6 +423,8 @@ final class PdoEventStore implements EventStoreInterface
                 self::intList($eventData, 'draw_ids'),
                 Row::string($eventData, 'reason'),
                 Row::nullableString($eventData, 'booked_by'),
+                // Absent from corrections made before a distribution settled fees
+                isset($eventData['fee_ids']) ? self::intList($eventData, 'fee_ids') : [],
                 $domainEventId,
                 $occurredAt,
                 $causationId,

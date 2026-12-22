@@ -33,6 +33,9 @@
             <option value="waived">
               erlassen
             </option>
+            <option value="offset">
+              mit Ausschüttung verrechnet
+            </option>
           </select>
         </div>
       </div>
@@ -110,7 +113,7 @@
                 Status
               </th>
               <th scope="col">
-                Bezahlt am
+                Beglichen am
               </th>
               <th scope="col">
                 Weg

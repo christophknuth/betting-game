@@ -271,7 +271,8 @@ CREATE TABLE fee (
     ticket_id INT NOT NULL,
     amount DECIMAL(10, 2) NOT NULL COMMENT 'Ticket cost divided by the participants on it',
     due_date DATE NOT NULL,
-    payment_status ENUM('open', 'paid', 'waived') DEFAULT 'open',
+    payment_status ENUM('open', 'paid', 'waived', 'offset') DEFAULT 'open'
+        COMMENT 'offset: taken off the share of the yearly distribution',
     paid_at DATETIME NULL,
     payment_method VARCHAR(50) NULL,
     booked_by VARCHAR(100) NULL COMMENT 'Admin who recorded the payment',
@@ -310,7 +311,7 @@ CREATE TABLE payout_share (
     gross_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00
         COMMENT 'Share of the winnings before open fees were taken off',
     outstanding_fees DECIMAL(12, 2) NOT NULL DEFAULT 0.00
-        COMMENT 'Fees of the year still open when it was booked',
+        COMMENT 'Fees of the year not paid when it was booked',
     amount DECIMAL(12, 2) NOT NULL COMMENT 'What is paid out: gross less open fees, never below zero',
     payment_status ENUM('open', 'paid') DEFAULT 'open',
     paid_at DATETIME NULL,

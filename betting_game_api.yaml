@@ -273,7 +273,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [open, paid, waived]
+            enum: [open, paid, waived, offset]
       responses:
         '200':
           description: Fees
@@ -688,7 +688,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [open, paid, waived]
+            enum: [open, paid, waived, offset]
       responses:
         '200':
           description: Fees
@@ -1200,7 +1200,9 @@ paths:
         inactive shares only in the draws of the tickets they were on. The rounding
         difference goes onto the first share.
 
-        Fees of the year that are still open are taken off the share, down to zero.
+        Fees of the year that are still open are taken off the share, down to zero, and are
+        settled with that: every one of them becomes `offset`, also the part a share was too
+        small to cover.
 
         `409` until the last draw of the tipp year is over and the winnings of every draw
         its tickets played in are recorded; `GET` lists the ones that are missing. `409`
@@ -1244,15 +1246,17 @@ paths:
         Puts a booked distribution right (CQRS command).
 
         `draws` carries the winnings that were wrong, as they should have been recorded.
-        Without any, the shares are worked out again from what has changed since - a fee
-        paid late, a participant's status. Either way they are computed by the rule of the
-        distribution itself; a share cannot be sent.
+        `payments` names fees that were taken off although they had been paid, because
+        nobody had booked it. Without either, the shares are worked out again from what has
+        changed since - a participant's status. Either way they are computed by the rule of
+        the distribution itself; a share cannot be sent.
 
         Once a tipp year is distributed this is the only way its winnings change. The
         event history keeps the total and the shares before and after, with the reason.
 
-        `409` when the year has not been distributed, when a draw belongs to another year,
-        and when nothing would change. It is booked as a whole or not at all.
+        `409` when the year has not been distributed, when a draw or a fee belongs to another
+        year, when a payment is dated after the distribution, and when nothing would change.
+        It is booked as a whole or not at all.
       operationId: correctPayout
       security:
         - bearerAuth: []
@@ -1653,11 +1657,15 @@ components:
           format: date
         paymentStatus:
           type: string
-          enum: [open, paid, waived]
+          enum: [open, paid, waived, offset]
+          description: |
+            `offset`: taken off the participant's share when the year was distributed. As
+            good as paid - it takes no payment any more
         paidAt:
           type: string
           format: date-time
           nullable: true
+          description: When it was settled, by a payment or with the distribution
         paymentMethod:
           type: string
           nullable: true
@@ -1703,7 +1711,7 @@ components:
           format: decimal
           nullable: true
           description: |
-            Fees of the year that are still open. They make the difference between
+            Fees of the year not paid when it is distributed. They make the difference between
             `grossAmount` and `amount`, which does not go below zero
         paymentStatus:
           type: string
@@ -2397,6 +2405,23 @@ components:
         reason:
           type: string
           description: Why it was wrong. Kept in the event history
+        payments:
+          type: array
+          description: |
+            Fees the distribution took off that had been paid before it. A fee may be listed
+            once.
+          items:
+            type: object
+            required:
+              - feeId
+              - paidAt
+            properties:
+              feeId:
+                type: integer
+              paidAt:
+                type: string
+                format: date
+                description: The day of the payment, on or before that of the distribution
         draws:
           type: array
           description: |

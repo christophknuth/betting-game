@@ -115,6 +115,30 @@ final class FeeRepository extends EventSourcedRepository implements FeeRepositor
         return array_map(fn (array $row): Fee => $this->toAggregate($row), $rows);
     }
 
+    /** @return list<Fee> */
+    public function findOpenOf(int $tippYearId): array
+    {
+        $rows = $this->db->fetchAll(
+            "
+            SELECT f.*
+            FROM fee f
+            JOIN ticket t ON t.ticket_id = f.ticket_id
+            WHERE t.tipp_year_id = ? AND f.payment_status = 'open'
+            ORDER BY f.fee_id
+            ",
+            [$tippYearId]
+        );
+
+        return array_map(fn (array $row): Fee => $this->toAggregate($row), $rows);
+    }
+
+    public function tippYearOf(Fee $fee): ?int
+    {
+        $row = $this->db->fetchOne('SELECT tipp_year_id FROM ticket WHERE ticket_id = ?', [$fee->ticketId()]);
+
+        return $row === null ? null : Row::int($row, 'tipp_year_id');
+    }
+
     /**
      * B-03: the participant's fees together with the period they are owed for -
      * a bare amount and due date says nothing without the ticket behind it.

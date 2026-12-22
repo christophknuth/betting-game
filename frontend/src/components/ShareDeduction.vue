@@ -3,9 +3,17 @@
     v-if="outstandingFees > 0 && grossAmount !== null"
     class="state warning"
   >
-    <strong>Für dieses Tippjahr sind nicht alle Gebühren bezahlt.</strong>
-    Offen sind noch {{ formatAmount(outstandingFees) }}. Der Anteil verringert sich dadurch
-    von {{ formatAmount(grossAmount) }} auf {{ formatAmount(amount) }}.
+    <template v-if="distributed">
+      <strong>Bei der Ausschüttung waren nicht alle Gebühren bezahlt.</strong>
+      Deshalb wurden {{ formatAmount(outstandingFees) }} mit dem Anteil verrechnet. Er verringert
+      sich dadurch von {{ formatAmount(grossAmount) }} auf {{ formatAmount(amount) }}.
+      Nachzuzahlen ist nichts mehr.
+    </template>
+    <template v-else>
+      <strong>Für dieses Tippjahr sind nicht alle Gebühren bezahlt.</strong>
+      Offen sind noch {{ formatAmount(outstandingFees) }}. Der Anteil verringert sich dadurch
+      von {{ formatAmount(grossAmount) }} auf {{ formatAmount(amount) }}.
+    </template>
   </p>
 </template>
 
@@ -22,6 +30,8 @@ import { formatAmount } from '@/support/format'
 defineProps({
   grossAmount: { type: Number, default: null },
   outstandingFees: { type: Number, default: null },
-  amount: { type: Number, default: null }
+  amount: { type: Number, default: null },
+  /** Booked: what was owed is settled, and saying "open" would ask for it again. */
+  distributed: { type: Boolean, default: false }
 })
 </script>

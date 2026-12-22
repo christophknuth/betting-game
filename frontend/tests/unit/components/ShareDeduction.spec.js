@@ -15,6 +15,15 @@ describe('ShareDeduction', () => {
     expect(text).toContain('von 80,00 € auf 60,80 €')
   })
 
+  it('says after the distribution that nothing is left to pay', () => {
+    const text = plain({ grossAmount: 80, outstandingFees: 19.2, amount: 60.8, distributed: true })
+
+    expect(text).toContain('19,20 € mit dem Anteil verrechnet')
+    expect(text).toContain('von 80,00 € auf 60,80 €')
+    expect(text).toContain('Nachzuzahlen ist nichts mehr')
+    expect(text).not.toContain('Offen sind noch')
+  })
+
   it('is silent where nothing is owed', () => {
     expect(plain({ grossAmount: 80, outstandingFees: 0, amount: 80 })).toBe('')
   })

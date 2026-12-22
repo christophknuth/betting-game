@@ -20,6 +20,16 @@ interface FeeRepositoryInterface
     public function findByTicket(int $ticketId): array;
 
     /**
+     * Every fee of the tipp year nobody has settled yet.
+     *
+     * @return list<Fee>
+     */
+    public function findOpenOf(int $tippYearId): array;
+
+    /** The tipp year a fee belongs to, by way of its ticket. */
+    public function tippYearOf(Fee $fee): ?int;
+
+    /**
      * B-03: the participant's fees with the ticket period they belong to,
      * most recent first.
      *

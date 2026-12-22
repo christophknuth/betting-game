@@ -19,6 +19,7 @@ use BettingGame\Application\Command\DistributePayoutHandler;
 use BettingGame\Application\Command\RecordDrawWinningsCommand;
 use BettingGame\Application\Command\SubmitTicketCommand;
 use BettingGame\Application\Command\SubmitTicketHandler;
+use BettingGame\Application\Command\UnbookedPayment;
 use BettingGame\Application\Query\GetBetPeriodsHandler;
 use BettingGame\Application\Query\GetBetPeriodsQuery;
 use BettingGame\Application\Query\GetPayoutHandler;
@@ -217,7 +218,8 @@ final class AdminTippYearController
                 Input::pathInt($params, 'tippYearId'),
                 Input::string($body, 'reason'),
                 $this->correctedDraws($body),
-                $this->bookedBy($request)
+                $this->bookedBy($request),
+                $this->unbookedPayments($body)
             ))->toArray()
         );
     }
@@ -254,6 +256,37 @@ final class AdminTippYearController
         }
 
         return $draws;
+    }
+
+    /**
+     * The fees that had been paid before the distribution took them off.
+     *
+     * The day is required: that the money was there in time is the claim, and
+     * an entry without it would not make one.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return list<UnbookedPayment>
+     */
+    private function unbookedPayments(array $body): array
+    {
+        $raw = $body['payments'] ?? [];
+
+        if (!is_array($raw)) {
+            throw new InvalidInputException('payments must be an array');
+        }
+
+        $payments = [];
+        foreach ($raw as $entry) {
+            if (!is_array($entry)) {
+                throw new InvalidInputException('Each payment must be an object');
+            }
+
+            /** @var array<string, mixed> $entry */
+            $payments[] = new UnbookedPayment(Input::int($entry, 'feeId'), Input::date($entry, 'paidAt'));
+        }
+
+        return $payments;
     }
 
     /**

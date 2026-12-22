@@ -39,7 +39,7 @@ the yearly distribution. The bet row changes with the period.
 | Tipp year | A freely definable period, not a calendar year — `TippYear.start_date`/`end_date` |
 | Bet period | A freely chosen period within the tipp year — `BetPeriod.start_date`/`end_date`, non-overlapping |
 | Distribution of winnings | Evenly across all participants of the tipp year; an inactive one only in the draws of the tickets they were on |
-| Unpaid fees | Taken off the share at the distribution, for active and inactive participants alike, never below zero |
+| Unpaid fees | Taken off the share at the distribution, for active and inactive participants alike, never below zero. With that they are settled — a distribution ends every open payment |
 | When it is distributed | After the last draw of the tipp year, with the winnings of every draw played recorded |
 | A mistake in the distribution | Correctable, with a reason (B-29) — never by booking it a second time |
 | Changing a bet row | One row per period (enforced through the UK `(participant_id, bet_period_id)`) |
@@ -174,14 +174,16 @@ in this order.
 - B-12: the rows are copied into **TicketRow** as a snapshot — a later correction to the **BetRow** does not change submitted tickets
 - B-13: **not before every draw is in.** `409` until the last Wednesday or Saturday of the year has come, and as long as a draw one of its tickets played in has no recorded winnings — a draw nobody entered counts as missing too. Days on which no ticket played do not hold it up
 - B-13: `total_winnings` = the sum of all **TicketDrawResult** of the year. An **active** member shares in every draw of it, whatever they have paid: a fee is collected after the ticket went in, so at the first draw hardly anybody has. An **inactive** one shares in the draws of the tickets they were on. Each ticket's winnings are split evenly among those entitled to it; the rounding difference goes onto the first share
-- B-13: **open fees of the year are taken off the share**, of active and inactive members alike and down to zero, never below — a distribution does not send anybody a bill. A waived fee is not owed. What is withheld stays with the syndicate, which advanced the ticket, and is not shared out among the others. The fee itself stays open: who pays it later gets the difference through a correction (B-29)
+- B-13: **open fees of the year are taken off the share**, of active and inactive members alike and down to zero, never below — a distribution does not send anybody a bill. A waived fee is not owed. What is withheld stays with the syndicate, which advanced the ticket, and is not shared out among the others
+- B-13: **the distribution ends every open payment.** Each open fee of the year becomes `offset`, which counts like a payment, in the same transaction as the shares — also where the share was too small to cover it. A later payment is refused (`409`): it would be paid in to be handed straight back
 - B-13: the administrator sees all of this **before** booking it, `GET /admin/tipp-years/{id}/payout`: who gets what, who has not paid everything and gets less for it, and which draws are missing. Once booked the same address answers with what was booked. The participant is told in B-04 that open fees make their share smaller, and by how much
 - B-13: every member has a share on record, `0.00` included, with what they won and what they owed. `share_per_participant` is what an active member won
 - B-13: `409` when the tipp year is not `closed`, or a distribution already exists. The second is asked of the **Payout**, not of the status: B-18 can set the status back, and what was distributed stays distributed
-- B-29: takes a **reason** (`400` without one) and, optionally, the draws whose winnings were wrong, in the two shapes B-23 allows. The shares are always computed from scratch by the rule of B-13; nobody types one in. Without any draw it answers a change in what the shares rest on — a fee paid late, somebody marked inactive by mistake
+- B-29: takes a **reason** (`400` without one) and, optionally, the draws whose winnings were wrong, in the two shapes B-23 allows. The shares are always computed from scratch by the rule of B-13; nobody types one in. Without any draw it answers a change in what the shares rest on — somebody marked inactive by mistake
+- B-29: takes the **payments nobody had booked** as well, each with the fee and the day. That fee was taken off although it was paid; it becomes `paid` and the share grows by it. `409` for a day after the distribution, and for a fee that was not taken off
 - B-29: once a year is distributed this is the **only** way its winnings change; B-09 answers `409`. Changed on their own they left every participant looking at a total their share did not come from. A forgotten draw can still be recorded (B-08), and its winnings come in with a correction
 - B-29: records `tipp_year.payout_corrected` with the shares and the total before and after, the draws, the reason and who booked it. The original event stays, so OPS-03 shows both. All of it is one transaction: one draw that does not belong to the year and nothing is booked
-- B-29: `409` when nothing was distributed yet, and when there is neither a draw nor a changed share — an event that describes no change does not belong in the history
+- B-29: `409` when nothing was distributed yet, and when there is neither a draw nor a payment nor a changed share — an event that describes no change does not belong in the history
 - B-21: no `user_id` — identity comes from the Keycloak token, and the `user` table dates
   from before that and is no longer written by any projector. Linking an account is E1-01
 - B-21: the participant is active immediately. `ParticipantApproved` models the approval of a

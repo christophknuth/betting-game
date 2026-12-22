@@ -18,6 +18,9 @@ use DateTimeImmutable;
  * Only the administrator books payments, so the aggregate does not care who is
  * calling; it only guards that a fee is not settled twice, because that would
  * put the same money into the books two times.
+ *
+ * There are three ways out of `open`: paid, waived, or `offset` - taken off
+ * the share of the yearly distribution, which ends every open payment.
  */
 final class Fee
 {
@@ -26,6 +29,7 @@ final class Fee
     public const OPEN = 'open';
     public const PAID = 'paid';
     public const WAIVED = 'waived';
+    public const OFFSET = 'offset';
 
     private function __construct(
         private int $id,
@@ -134,6 +138,40 @@ final class Fee
         $this->settle(self::WAIVED, null, null, $bookedBy, trim($reason));
     }
 
+    /**
+     * B-13: taken off the participant's share, and with that as good as paid.
+     */
+    public function settleWithDistribution(DateTimeImmutable $at, ?string $bookedBy = null): void
+    {
+        $this->settle(self::OFFSET, $at, null, $bookedBy, null);
+    }
+
+    /**
+     * B-29: it had been paid all along, only nobody had booked it.
+     *
+     * The one way out of a settled state, because the settlement itself was
+     * the mistake. Only for a payment made before it: after a distribution
+     * there is nothing left to pay.
+     */
+    public function correctToPaid(DateTimeImmutable $paidAt, ?string $bookedBy = null): void
+    {
+        if ($this->status !== self::OFFSET || $this->paidAt === null) {
+            throw new BusinessRuleViolationException(
+                sprintf('Fee %d was not taken off a share, there is nothing to correct', $this->id)
+            );
+        }
+
+        if ($paidAt->setTime(0, 0) > $this->paidAt->setTime(0, 0)) {
+            throw new BusinessRuleViolationException(sprintf(
+                'The distribution settled this fee on %s, a payment on %s is too late for it',
+                $this->paidAt->format('Y-m-d'),
+                $paidAt->format('Y-m-d')
+            ));
+        }
+
+        $this->book(self::PAID, $paidAt, null, $bookedBy, null);
+    }
+
     private function settle(
         string $status,
         ?DateTimeImmutable $paidAt,
@@ -141,12 +179,29 @@ final class Fee
         ?string $bookedBy,
         ?string $note
     ): void {
+        if ($this->status === self::OFFSET) {
+            throw new BusinessRuleViolationException(
+                'This fee was settled with the distribution. '
+                . 'A payment made before that is entered by correcting the distribution.'
+            );
+        }
+
         if ($this->status !== self::OPEN) {
             throw new BusinessRuleViolationException(
                 sprintf('This fee is already %s', $this->status)
             );
         }
 
+        $this->book($status, $paidAt, $paymentMethod, $bookedBy, $note);
+    }
+
+    private function book(
+        string $status,
+        ?DateTimeImmutable $paidAt,
+        ?string $paymentMethod,
+        ?string $bookedBy,
+        ?string $note
+    ): void {
         $this->status = $status;
         $this->paidAt = $paidAt;
         $this->paymentMethod = $paymentMethod;
@@ -200,6 +255,7 @@ final class Fee
         return $this->status;
     }
 
+    /** When it was settled, by payment or with the distribution. */
     public function paidAt(): ?DateTimeImmutable
     {
         return $this->paidAt;

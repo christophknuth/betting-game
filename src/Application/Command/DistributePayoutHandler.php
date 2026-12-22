@@ -16,7 +16,8 @@ use DateTimeImmutable;
  * Splits the year's winnings over its members.
  *
  * Who gets what is PayoutShares' business: the winnings evenly, less what
- * somebody still owes. That it is not too early for any of it is checked here -
+ * somebody still owes. What was owed is settled with that, in the same
+ * transaction. That it is not too early for any of it is checked here -
  * the last draw is over and none a ticket played in is missing. The status
  * rule - closed - is the aggregate's. That a year is distributed only
  * once is asked of the payout, because the status alone does not know: it can
@@ -27,7 +28,9 @@ final class DistributePayoutHandler
 {
     public function __construct(
         private TippYearRepositoryInterface $tippYears,
-        private DrawRepositoryInterface $draws
+        private DrawRepositoryInterface $draws,
+        private SettleOpenFees $settleFees,
+        private Transaction $transaction
     ) {
     }
 
@@ -51,26 +54,34 @@ final class DistributePayoutHandler
 
         $tippYear->assertDistributable();
 
-        $members = $this->tippYears->payoutMembers($command->tippYearId);
+        // What is owed is read, taken off and settled in one transaction. A fee
+        // paid by somebody else meanwhile fails on its version and takes the
+        // whole distribution back, instead of being charged twice.
+        $shares = $this->transaction->run(function () use ($command, $tippYear, $today): PayoutShares {
+            $members = $this->tippYears->payoutMembers($command->tippYearId);
 
-        if ($members === []) {
-            throw new BusinessRuleViolationException('This tipp year has no members to distribute to');
-        }
+            if ($members === []) {
+                throw new BusinessRuleViolationException('This tipp year has no members to distribute to');
+            }
 
-        $this->assertEveryDrawIsIn($tippYear, $today ?? new DateTimeImmutable());
+            $this->assertEveryDrawIsIn($tippYear, $today ?? new DateTimeImmutable());
 
-        $shares = PayoutShares::of($this->draws->winningsPerTicket($command->tippYearId), $members);
+            $shares = PayoutShares::of($this->draws->winningsPerTicket($command->tippYearId), $members);
 
-        $tippYear->distribute(
-            $shares->total(),
-            $shares->count(),
-            $shares->fullShare(),
-            $shares->shares(),
-            $command->bookedBy,
-            $command->note
-        );
+            $tippYear->distribute(
+                $shares->total(),
+                $shares->count(),
+                $shares->fullShare(),
+                $shares->shares(),
+                $command->bookedBy,
+                $command->note
+            );
 
-        $this->tippYears->save($tippYear);
+            $this->tippYears->save($tippYear);
+            $this->settleFees->of($command->tippYearId, $command->bookedBy);
+
+            return $shares;
+        });
 
         return CommandResult::accepted(
             $tippYear->id(),

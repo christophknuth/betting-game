@@ -132,6 +132,8 @@ const STATUS_LABELS = {
   open: 'offen',
   paid: 'bezahlt',
   waived: 'erlassen',
+  // Taken off the share of the yearly distribution, as good as paid
+  offset: 'mit Ausschüttung verrechnet',
   // Membership
   active: 'aktiv',
   ended: 'beendet',

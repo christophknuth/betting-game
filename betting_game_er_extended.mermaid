@@ -183,7 +183,7 @@ erDiagram
         int ticket_id FK
         decimal amount "ticket cost divided by the participants on it"
         date due_date
-        string payment_status "open / paid / waived"
+        string payment_status "open / paid / waived / offset"
         datetime paid_at "nullable"
         string payment_method "nullable"
         string booked_by "admin who recorded the payment"
@@ -207,7 +207,7 @@ erDiagram
         int payout_id FK "UK(payout_id, participant_id)"
         int participant_id FK
         decimal gross_amount "share of the winnings, independent of periods paid"
-        decimal outstanding_fees "open fees of the year when it was booked"
+        decimal outstanding_fees "fees of the year not paid when it was booked"
         decimal amount "gross less open fees, never below zero"
         string payment_status "open / paid"
         datetime paid_at "nullable"
