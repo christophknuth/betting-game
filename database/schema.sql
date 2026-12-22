@@ -383,8 +383,11 @@ CREATE TABLE projection_state (
 CREATE TABLE command_log (
     command_id VARCHAR(36) PRIMARY KEY COMMENT 'UUID, returned as CommandResponse.commandId',
     idempotency_key VARCHAR(64) NULL,
+    request_hash CHAR(64) NULL
+        COMMENT 'SHA-256 over account, method, path and body - what the idempotency key stands for',
     command_type VARCHAR(100) NOT NULL,
     issued_by_participant_id INT NULL,
+    issued_by VARCHAR(255) NULL COMMENT 'Username from the verified token',
     aggregate_type VARCHAR(50) NULL,
     aggregate_id VARCHAR(100) NULL,
     status ENUM('accepted', 'processing', 'completed', 'failed') DEFAULT 'accepted',

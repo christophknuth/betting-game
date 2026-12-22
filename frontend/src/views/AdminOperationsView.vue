@@ -285,7 +285,9 @@
             <strong>{{ event.eventType }}</strong>
             <p class="subtitle">
               Version {{ event.version }} · Position {{ event.position }} ·
-              {{ formatDateTime(event.occurredAt) }}
+              {{ formatDateTime(event.occurredAt) }}<template v-if="event.issuedBy">
+                · von {{ event.issuedBy }}
+              </template>
             </p>
           </div>
         </div>

@@ -97,6 +97,10 @@ final class GermanMessages
             => 'Die Ziehungstage müssen %s sein, angegeben wurde %s',
         'A ticket can only be submitted while the tipp year runs, it is %s'
             => 'Ein Tippschein lässt sich nur bei laufendem Tippjahr erfassen; dieses steht auf „%s"',
+        'The Superzahl of ticket number %s is %d, not %d'
+            => 'Die Superzahl zur Losnummer %s ist %d, nicht %d',
+        'Nobody joins on %s, the tipp year ends on %s'
+            => 'Ein Beitritt am %s ist nicht möglich, das Tippjahr endet am %s',
         'Cannot add members to a distributed tipp year'
             => 'Zu einem ausgeschütteten Tippjahr lassen sich keine Teilnehmer mehr aufnehmen',
         'This tipp year is already %s' => 'Dieses Tippjahr steht bereits auf „%s"',
@@ -211,6 +215,8 @@ final class GermanMessages
         'commandId must be a UUID' => 'Die commandId muss eine UUID sein',
         'draws must be an array' => 'draws muss eine Liste sein',
         'Each draw must be an object' => 'Jede Ziehung muss ein Objekt sein',
+        'This idempotency key was already used for a different request'
+            => 'Dieser Idempotency-Key gehört bereits zu einer anderen Anfrage',
         'winningClasses must be an array' => 'winningClasses muss eine Liste sein',
         'Each winning class must be an object' => 'Jede Gewinnklasse muss ein Objekt sein',
         'Allowed: %s' => 'Erlaubt: %s',
@@ -225,6 +231,9 @@ final class GermanMessages
         '%s is required and must be a boolean'
             => '%s muss angegeben werden und ein Wahrheitswert sein',
         '%s must be a boolean' => '%s muss ein Wahrheitswert sein',
+        '%s must be a date in the form YYYY-MM-DD' => '%s muss ein Datum im Format JJJJ-MM-TT sein',
+        '%s must be a date, or a date with a time'
+            => '%s muss ein Datum sein, auf Wunsch mit Uhrzeit',
         '%s must be a non-empty string' => '%s darf nicht leer sein',
         '%s must be a number' => '%s muss eine Zahl sein',
         '%s must be an object' => '%s muss ein Objekt sein',

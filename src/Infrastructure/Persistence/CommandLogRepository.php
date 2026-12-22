@@ -18,16 +18,21 @@ final class CommandLogRepository implements CommandLogRepositoryInterface
      * Checking first and inserting afterwards would leave a window in which two
      * retries both find nothing and both go on to execute.
      */
-    public function claim(string $commandId, string $commandType, ?string $idempotencyKey): bool
-    {
+    public function claim(
+        string $commandId,
+        string $commandType,
+        ?string $idempotencyKey,
+        string $issuedBy,
+        string $requestHash
+    ): bool {
         try {
             $this->db->execute(
                 "
                 INSERT INTO command_log (
-                    command_id, idempotency_key, command_type, status, accepted_at
-                ) VALUES (?, ?, ?, 'processing', NOW(6))
+                    command_id, idempotency_key, request_hash, command_type, issued_by, status, accepted_at
+                ) VALUES (?, ?, ?, ?, ?, 'processing', NOW(6))
                 ",
-                [$commandId, $idempotencyKey, $commandType]
+                [$commandId, $idempotencyKey, $requestHash, $commandType, $issuedBy]
             );
 
             return true;

@@ -72,6 +72,12 @@ final class Request
         return parse_url($this->uri, PHP_URL_PATH) ?: '/';
     }
 
+    /** The body as it arrived, for whoever has to recognise it again. */
+    public function rawBody(): string
+    {
+        return $this->body ?? '';
+    }
+
     public function header(string $name): ?string
     {
         $name = strtoupper(str_replace('-', '_', $name));

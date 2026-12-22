@@ -263,8 +263,10 @@ erDiagram
     CommandLog {
         string command_id PK "UUID - returned as CommandResponse.commandId"
         string idempotency_key UK "nullable - client supplied, dedupes retries"
+        string request_hash "nullable - the request the key stands for"
         string command_type
         int issued_by_participant_id FK "nullable - null for system/admin commands"
+        string issued_by "nullable - username from the token"
         string aggregate_type "nullable until resolved"
         string aggregate_id "nullable until resolved"
         string status "accepted / processing / completed / failed"
