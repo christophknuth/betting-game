@@ -215,23 +215,28 @@ final class QueryTest extends ApplicationTestCase
         self::assertNull($data['amount'], 'nothing is owed until the payout is booked');
         self::assertSame(123.45, $data['totalWinnings']);
         self::assertSame(2, $data['participantCount']);
-        self::assertSame(61.73, $data['provisionalAmount']);
+        self::assertSame(61.73, $data['grossAmount']);
+        // January alone and February with Ben: 9.60 each, and none of it paid
+        self::assertSame(19.2, $data['outstandingFees']);
+        self::assertSame(42.53, $data['provisionalAmount']);
         self::assertSame('running', $data['tippYearStatus']);
         self::assertNull($data['distributedAt']);
     }
 
     public function testAfterTheDistributionTheAmountIsReal(): void
     {
+        $this->evaluateRemainingDraws($this->tippYearId);
         $this->closeTippYear($this->tippYearId);
         $this->distributePayout()->handle(
-            new DistributePayoutCommand($this->tippYearId, true, null, 'admin')
+            new DistributePayoutCommand($this->tippYearId, true, null, 'admin'),
+            new DateTimeImmutable('2027-01-01')
         );
 
         $anna = $this->getPayoutShare()->handle(new GetPayoutShareQuery(7, $this->tippYearId))->toArray();
         $ben = $this->getPayoutShare()->handle(new GetPayoutShareQuery(8, $this->tippYearId))->toArray();
 
-        self::assertSame(61.73, $anna['amount']);
-        self::assertSame(61.72, $ben['amount']);
+        self::assertSame(42.53, $anna['amount'], '61.73 less two open fees of 9.60');
+        self::assertSame(52.12, $ben['amount'], '61.72 less one');
         self::assertNull($anna['provisionalAmount'], 'the interim figure is gone once it is real');
         self::assertSame('open', $anna['paymentStatus']);
         self::assertSame('distributed', $anna['tippYearStatus']);
@@ -242,8 +247,12 @@ final class QueryTest extends ApplicationTestCase
     {
         $before = $this->getPayoutShare()->handle(new GetPayoutShareQuery(7, $this->tippYearId))->toArray();
 
+        $this->evaluateRemainingDraws($this->tippYearId);
         $this->closeTippYear($this->tippYearId);
-        $this->distributePayout()->handle(new DistributePayoutCommand($this->tippYearId, true));
+        $this->distributePayout()->handle(
+            new DistributePayoutCommand($this->tippYearId, true),
+            new DateTimeImmutable('2027-01-01')
+        );
 
         $after = $this->getPayoutShare()->handle(new GetPayoutShareQuery(7, $this->tippYearId))->toArray();
 

@@ -135,8 +135,11 @@ final class GermanMessages
         'The corrected distribution is identical to the current one'
             => 'Die Neuberechnung ergibt dieselbe Ausschüttung wie bisher',
         'Nobody is entitled to the winnings of ticket %d'
-            => 'Am Gewinn von Tippschein %d ist niemand beteiligt – alle Teilnehmer sind inaktiv, '
-                . 'und keiner von ihnen hat ihn bezahlt',
+            => 'Am Gewinn von Tippschein %d ist niemand beteiligt',
+        'The last draw of this tipp year is on %s, it is distributed after that'
+            => 'Die letzte Ziehung dieses Tippjahres ist am %s, ausgeschüttet wird erst danach',
+        'There are %d draws without recorded winnings, the first on %s'
+            => 'Bei %d Ziehungen fehlt noch der Gewinn, die erste davon ist am %s',
         'Draw %d is listed twice' => 'Die Ziehung %d ist doppelt angegeben',
         'Draw %d does not belong to tipp year %d' => 'Die Ziehung %d gehört nicht zum Tippjahr %d',
         'This tipp year has already been distributed' => 'Dieses Tippjahr ist bereits ausgeschüttet',

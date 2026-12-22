@@ -275,6 +275,7 @@ final class Container
             Query\GetMyRegistrationHandler::class => \DI\autowire(),
             Query\GetParticipantFeesHandler::class => \DI\autowire(),
             Query\GetParticipantsHandler::class => \DI\autowire(),
+            Query\GetPayoutHandler::class => \DI\autowire(),
             Query\GetPayoutShareHandler::class => \DI\autowire(),
             Query\GetTippYearsHandler::class => \DI\autowire(),
             Query\GetCommandStatusHandler::class => \DI\autowire(),

@@ -21,6 +21,8 @@ use BettingGame\Application\Command\SubmitTicketCommand;
 use BettingGame\Application\Command\SubmitTicketHandler;
 use BettingGame\Application\Query\GetBetPeriodsHandler;
 use BettingGame\Application\Query\GetBetPeriodsQuery;
+use BettingGame\Application\Query\GetPayoutHandler;
+use BettingGame\Application\Query\GetPayoutQuery;
 use BettingGame\Application\Query\GetTippYearsHandler;
 use BettingGame\Application\Query\GetTippYearsQuery;
 use BettingGame\Presentation\Http\Authorization;
@@ -45,7 +47,8 @@ final class AdminTippYearController
         private CorrectPayoutHandler $correctPayout,
         private ChangeTippYearStatusHandler $changeTippYearStatus,
         private GetTippYearsHandler $tippYears,
-        private GetBetPeriodsHandler $betPeriods
+        private GetBetPeriodsHandler $betPeriods,
+        private GetPayoutHandler $payout
     ) {
     }
 
@@ -163,6 +166,19 @@ final class AdminTippYearController
                 Input::optionalInt($body, 'superzahl'),
                 Input::optionalString($body, 'lotteryReference')
             ))->toArray()
+        );
+    }
+
+    /**
+     * B-13: who gets what, and who gets less because of an open fee - before
+     * it is booked and after.
+     *
+     * @param array<string, string> $params
+     */
+    public function payout(Request $request, array $params): JsonResponse
+    {
+        return JsonResponse::ok(
+            $this->payout->handle(new GetPayoutQuery(Input::pathInt($params, 'tippYearId')))->toArray()
         );
     }
 

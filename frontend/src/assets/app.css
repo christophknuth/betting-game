@@ -458,6 +458,13 @@ button {
   color: #0c4a6e;
 }
 
+/* Something the reader should know before going on, not something that failed */
+.state.warning {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #78350f;
+}
+
 .state code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.8125rem;

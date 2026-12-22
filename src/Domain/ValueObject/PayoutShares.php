@@ -9,26 +9,35 @@ use BettingGame\Domain\Exception\BusinessRuleViolationException;
 /**
  * Who gets what out of a tipp year (B-13).
  *
- * **Whoever still plays shares in every draw of the year**, however many
- * tickets they were on and whatever they have paid - that is the syndicate's
- * rule, and an open fee is collected, not set off. **Somebody who has become
- * inactive shares only in the draws they paid for**: those of the tickets whose
- * fee is settled. A waived fee is settled, because the syndicate decided not to
- * ask for it.
+ * Two steps, and neither knows about the other.
  *
- * So the year cannot be split in one go. Each ticket's winnings are split among
- * the people entitled to that ticket. Tickets with the same people are added up
- * first: that keeps the rounding difference to one per group instead of one per
- * ticket, and where everybody still plays there is one group and the result is
- * the plain even split.
+ * **What somebody won.** Whoever still plays shares in every draw of the year,
+ * however many tickets they were on. Somebody who has become inactive shares
+ * in the draws of the tickets they were on. Whether they have paid is not
+ * asked here: a fee is collected after the ticket went in, so at the first
+ * draw hardly anybody has.
  *
- * Three callers need the same answer - booking the distribution, correcting it
- * and the interim figure B-04 shows during the year.
+ * **What they still owe.** The fees of the year that are open at the end of it
+ * are taken off - for everybody alike, still playing or not. It stops at zero:
+ * a distribution pays out, it does not send anybody a bill. What is withheld
+ * stays with the syndicate, which advanced the ticket; it is not shared out
+ * among the others, who paid no more than their own part.
+ *
+ * Each ticket's winnings are split among the people entitled to that ticket.
+ * Tickets with the same people are added up first: that keeps the rounding
+ * difference to one per group instead of one per ticket, and where everybody
+ * still plays there is one group and the result is the plain even split.
+ *
+ * Four callers need the same answer - booking the distribution, correcting it,
+ * the administrator's overview and the interim figure of B-04.
+ *
+ * @phpstan-type Share array{participant_id: int, gross_amount: float, outstanding_fees: float, amount: float}
+ * @phpstan-type Member array{participantId: int, active: bool, ticketIds: list<int>, outstandingFees: float}
  */
 final class PayoutShares
 {
     /**
-     * @param list<array{participant_id: int, amount: float}> $shares
+     * @param list<Share> $shares
      */
     private function __construct(
         private float $total,
@@ -39,10 +48,10 @@ final class PayoutShares
 
     /**
      * @param array<int, float> $winningsPerTicket ticket id => what it won over the year
-     * @param list<array{participantId: int, active: bool, settledTicketIds: list<int>}> $members
+     * @param list<Member>      $members
      *
      * @throws BusinessRuleViolationException when a ticket won something and
-     *     nobody is entitled to it - everybody on it left without paying
+     *     nobody is entitled to it
      */
     public static function of(array $winningsPerTicket, array $members): self
     {
@@ -59,7 +68,7 @@ final class PayoutShares
 
             $positions = [];
             foreach ($members as $position => $member) {
-                if ($member['active'] || in_array($ticketId, $member['settledTicketIds'], true)) {
+                if ($member['active'] || in_array($ticketId, $member['ticketIds'], true)) {
                     $positions[] = $position;
                 }
             }
@@ -85,29 +94,37 @@ final class PayoutShares
             }
         }
 
-        // The nominal share: what somebody who played the whole year gets. The
+        // The nominal share: what somebody who played the whole year won. The
         // first participant can be a cent or so above it, so the last one is
         // the honest figure.
         $shares = [];
         $fullShare = 0.0;
         foreach ($members as $position => $member) {
-            $amount = (float) $centsOf[$position] / 100;
-            $shares[] = ['participant_id' => $member['participantId'], 'amount' => $amount];
+            $gross = (float) $centsOf[$position] / 100;
+            $net = max(0, $centsOf[$position] - self::cents($member['outstandingFees']));
+
+            $shares[] = [
+                'participant_id' => $member['participantId'],
+                'gross_amount' => $gross,
+                'outstanding_fees' => $member['outstandingFees'],
+                'amount' => (float) $net / 100,
+            ];
 
             if ($member['active']) {
-                $fullShare = $amount;
+                $fullShare = $gross;
             }
         }
 
         return new self((float) $totalCents / 100, $shares, $fullShare);
     }
 
+    /** What the year won. More than is paid out where fees are still open. */
     public function total(): float
     {
         return $this->total;
     }
 
-    /** @return list<array{participant_id: int, amount: float}> everybody, a share of 0.00 included */
+    /** @return list<Share> everybody, a share of 0.00 included */
     public function shares(): array
     {
         return $this->shares;
@@ -118,18 +135,22 @@ final class PayoutShares
         return count($this->shares);
     }
 
-    /** What an active member gets, without the rounding difference. */
+    /** What an active member won, without the rounding difference. */
     public function fullShare(): float
     {
         return $this->fullShare;
     }
 
-    /** Null for somebody who is not a member of the year. */
-    public function amountFor(int $participantId): ?float
+    /**
+     * Null for somebody who is not a member of the year.
+     *
+     * @return Share|null
+     */
+    public function shareOf(int $participantId): ?array
     {
         foreach ($this->shares as $share) {
             if ($share['participant_id'] === $participantId) {
-                return $share['amount'];
+                return $share;
             }
         }
 

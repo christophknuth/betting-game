@@ -185,8 +185,8 @@ final class TippYearProjector implements Projector
             '
             INSERT INTO payout (
                 tipp_year_id, total_winnings, participant_count,
-                share_per_participant, distributed_at, booked_by
-            ) VALUES (?, ?, ?, ?, ?, ?)
+                share_per_participant, distributed_at, booked_by, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
                 total_winnings = VALUES(total_winnings),
                 participant_count = VALUES(participant_count),
@@ -200,6 +200,7 @@ final class TippYearProjector implements Projector
                 Row::float($data, 'share_per_participant'),
                 $record->event->occurredAt()->format('Y-m-d H:i:s'),
                 Row::nullableString($data, 'booked_by'),
+                Row::nullableString($data, 'note'),
             ]
         );
 
@@ -217,13 +218,21 @@ final class TippYearProjector implements Projector
                     /** @var array<string, mixed> $share */
                     $this->db->execute(
                         "
-                        INSERT INTO payout_share (payout_id, participant_id, amount, payment_status)
-                        VALUES (?, ?, ?, 'open')
-                        ON DUPLICATE KEY UPDATE amount = VALUES(amount)
+                        INSERT INTO payout_share (
+                            payout_id, participant_id, gross_amount, outstanding_fees, amount, payment_status
+                        ) VALUES (?, ?, ?, ?, ?, 'open')
+                        ON DUPLICATE KEY UPDATE
+                            gross_amount = VALUES(gross_amount),
+                            outstanding_fees = VALUES(outstanding_fees),
+                            amount = VALUES(amount)
                         ",
                         [
                             Row::int($payout, 'payout_id'),
                             Row::int($share, 'participant_id'),
+                            // Absent from everything distributed before open
+                            // fees were taken off: there it was all paid out.
+                            Row::nullableFloat($share, 'gross_amount') ?? Row::float($share, 'amount'),
+                            Row::nullableFloat($share, 'outstanding_fees') ?? 0.0,
                             Row::float($share, 'amount'),
                         ]
                     );

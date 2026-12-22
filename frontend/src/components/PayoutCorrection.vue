@@ -1,6 +1,8 @@
 <template>
   <div class="card section">
     <h3>Ausschüttung korrigieren</h3>
+    <!-- What is booked at the moment, handed in by the page -->
+    <slot />
     <p class="state note">
       Hier werden die Anteile neu berechnet, etwa weil jemand eine Gebühr nachgezahlt hat.
       War der Gewinn einer Ziehung falsch, lässt er sich unter

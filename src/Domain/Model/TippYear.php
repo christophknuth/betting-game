@@ -11,6 +11,7 @@ use BettingGame\Domain\Event\TippYearCreated;
 use BettingGame\Domain\Event\TippYearStatusChanged;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use BettingGame\Domain\ValueObject\DateRange;
+use BettingGame\Domain\ValueObject\DrawSchedule;
 use BettingGame\Domain\ValueObject\PayoutShares;
 use BettingGame\Domain\ValueObject\ProcessingFees;
 use BettingGame\Domain\ValueObject\TippYearStatus;
@@ -193,6 +194,47 @@ final class TippYear
     }
 
     /**
+     * The last Wednesday or Saturday of the year.
+     *
+     * Null only for a year so short that it covers neither.
+     */
+    public function lastDrawDay(): ?DateTimeImmutable
+    {
+        return $this->range()->lastDay(DrawSchedule::isDrawDay(...));
+    }
+
+    /**
+     * Whether every draw of the year has taken place.
+     *
+     * On the day itself it counts as over. Whether the figures are in is a
+     * separate question, and the evening's draw cannot have been evaluated
+     * before it was drawn.
+     */
+    public function lastDrawIsOver(DateTimeImmutable $today): bool
+    {
+        $lastDraw = $this->lastDrawDay();
+
+        return $lastDraw === null || $lastDraw <= $today->setTime(0, 0);
+    }
+
+    /**
+     * What the year itself has to say about being distributed.
+     *
+     * Asked on its own first, so that a year still running is told that and
+     * not that a draw is missing.
+     */
+    public function assertDistributable(): void
+    {
+        if ($this->status->isDistributed()) {
+            throw new BusinessRuleViolationException('This tipp year has already been distributed');
+        }
+
+        if (!$this->status->isClosed()) {
+            throw new BusinessRuleViolationException('Only a closed tipp year can be distributed');
+        }
+    }
+
+    /**
      * Books the annual distribution. Only possible once, and only from `closed`.
      *
      * @param list<array<string, mixed>> $shares
@@ -202,15 +244,10 @@ final class TippYear
         int $participantCount,
         float $sharePerParticipant,
         array $shares,
-        ?string $bookedBy = null
+        ?string $bookedBy = null,
+        ?string $note = null
     ): void {
-        if ($this->status->isDistributed()) {
-            throw new BusinessRuleViolationException('This tipp year has already been distributed');
-        }
-
-        if (!$this->status->isClosed()) {
-            throw new BusinessRuleViolationException('Only a closed tipp year can be distributed');
-        }
+        $this->assertDistributable();
 
         if ($participantCount < 1) {
             throw new BusinessRuleViolationException('A distribution needs at least one participant');
@@ -225,7 +262,8 @@ final class TippYear
             $participantCount,
             $sharePerParticipant,
             $shares,
-            $bookedBy
+            $bookedBy,
+            $note
         ));
     }
 
@@ -236,9 +274,9 @@ final class TippYear
      * asked of the payout itself, by the handler - a year can carry the status
      * without one, and one without the status (B-18).
      *
-     * @param list<array{participant_id: int, amount: float}> $previousShares
-     * @param list<int>                                       $drawIds draws whose
-     *     winnings were corrected along with it
+     * @param list<array<string, mixed>> $previousShares
+     * @param list<int>                  $drawIds draws whose winnings were
+     *     corrected along with it
      */
     public function correctPayout(
         PayoutShares $shares,

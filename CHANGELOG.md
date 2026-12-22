@@ -6,6 +6,28 @@ what was changed when, and why.
 
 ---
 
+## A distribution waits for the last draw, and takes off what is owed (2026-12-22)
+
+**Not before every draw is in.** A year could be distributed with draws still open, or in the
+middle of it. It takes the last Wednesday or Saturday of the year now, and recorded winnings for
+every draw its tickets played in. The query walks the calendar instead of the draws that were
+entered: the one nobody entered is the one worth finding.
+
+**Open fees come off the share**, for active and inactive members alike and never below zero.
+That replaces the rule from the entry below, under which somebody inactive lost their part in a
+draw whose fee was open. Taking off the fee as well would have made them pay for the same ticket
+twice, so what counts now is having been on it. `payout_share` keeps what was won and what was
+owed next to what is paid out (migration `0005`); events from before carry only the amount, and
+then all of it was paid out.
+
+**It is said beforehand.** `GET /admin/tipp-years/{id}/payout` shows the administrator who has
+not paid everything and gets less for it, before the button is pressed, and what the year is
+waiting for. The participant reads the same in B-04.
+
+The `note` of a distribution was accepted and dropped. It is recorded.
+
+---
+
 ## A distribution can be corrected, and only corrected (2026-12-22)
 
 **B-29, `PUT /admin/tipp-years/{id}/payout`.** A mistake in the yearly distribution is put

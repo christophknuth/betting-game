@@ -276,6 +276,7 @@ api.admin.getBetPeriods(tippYearId)
 api.admin.createBetPeriod(tippYearId, data, key)
 api.admin.addMember(tippYearId, data, key)
 api.admin.submitTicket(tippYearId, data, key)
+api.admin.getPayout(tippYearId)
 api.admin.distributePayout(tippYearId, data, key)
 api.admin.correctPayout(tippYearId, data, key)
 api.admin.getAuditTrail(aggregateType, aggregateId)
@@ -664,6 +665,8 @@ implementation:
 | `components/SuperzahlPicker.spec.js` | Ten digits, one at a time, a second click on the chosen one lets go — and 0 is a Superzahl like any other, which is where a truthiness check would drop it |
 | `components/DrawRows.spec.js` | B-24: the winning row is highlighted and the losing one is still listed; within a row the numbers that were not drawn are the ones greyed back, and a draw without numbers marks none of them as hits |
 | `components/WinningsEntry.spec.js` | B-23: which of the two shapes leaves the component — a `totalAmount` alone, or only the winning classes that were filled in, never both — plus the running total, `amountPerRow` times the rows of the class, multiplied in cents. B-27: where no row reached a class there are no fields at all, only the button that closes the draw with a total of zero. B-29: in a distributed year nothing leaves without a reason |
+| `components/PayoutOverview.spec.js` | B-13: whoever has not paid everything is named, with the note that they get less for it, and what the year is still waiting for is said in a sentence rather than left to a disabled button |
+| `components/ShareDeduction.spec.js` | B-04: the participant is told that open fees make their share smaller and by how much, and nothing where none are open |
 | `components/PayoutCorrection.spec.js` | B-29: no correction without a reason, and a refused one leaves the text where it is |
 | `components/DrawFields.spec.js` | B-08/B-28: the three fields a draw is, shared by entry and correction — what is already entered is shown, the ids are prefixed so two draws can be open at once, and a change is reported rather than written into the draw |
 | `components/ParticipantScope.spec.js` | Who the token is: the slot renders for a claim and for an account E1-01 resolved without one; without a participant the note offers the registration, or reports that one is pending — and the realm diagnosis stays in the console |
@@ -689,7 +692,7 @@ docker run --rm -v "$PWD/frontend:/app" -w /app node:24-alpine sh -c "npm instal
 |---|---|
 | `auth.spec.js` | A real Keycloak login (B-15) including the hand-over without a page in between, the admin area unreachable for participants (B-17), the crossing into the admin layout and back, logout |
 | `participant-views.spec.js` | B-01, B-03, B-05 with real, seeded data for `testuser` |
-| `payout-correction.spec.js` | B-13/B-29: distribute the seeded year, correct a draw's winnings with a reason, see the new share as the participant. Changes the seeded year, so it has to stay last in the alphabet |
+| `payout-correction.spec.js` | B-13/B-29: see who owes something, distribute, correct a draw's winnings with a reason, find the new share and why it is smaller as the participant. Seeds a past year of its own, because a year is only distributed after its last draw |
 | `admin-fee-payment.spec.js` | B-07 as a real write through the interface, not just a read |
 | `admin-participants.spec.js` | B-21: creating a participant, and that they then turn up in the dropdowns |
 | `admin-tipp-year-setup.spec.js` | B-10/B-14/B-11 through the wizard: a year, four generated quarters that tile it, one member — checked against the read models afterwards, not the wizard's own optimism. Also the checklist on the seeded year |

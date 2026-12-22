@@ -25,8 +25,9 @@ during that month.
 
 Winnings accrue **per draw for the ticket as a whole**, are collected over the tipp year and
 distributed **evenly across all participants** at the end of the year — regardless of how
-many periods anyone paid for. Somebody who became inactive during the year shares only in the
-draws they paid for.
+many periods anyone played. Somebody who became inactive during the year shares only in the
+draws of the tickets they were on. Whatever somebody still owes for the year is taken off
+their share.
 
 Joining and leaving are regularly possible **only at the turn of the year**, in the course of
 the yearly distribution. The bet row changes with the period.
@@ -37,7 +38,9 @@ the yearly distribution. The bet row changes with the period.
 |---|---|
 | Tipp year | A freely definable period, not a calendar year — `TippYear.start_date`/`end_date` |
 | Bet period | A freely chosen period within the tipp year — `BetPeriod.start_date`/`end_date`, non-overlapping |
-| Distribution of winnings | Evenly across all participants of the tipp year; an inactive one only in the draws of the tickets they paid for |
+| Distribution of winnings | Evenly across all participants of the tipp year; an inactive one only in the draws of the tickets they were on |
+| Unpaid fees | Taken off the share at the distribution, for active and inactive participants alike, never below zero |
+| When it is distributed | After the last draw of the tipp year, with the winnings of every draw played recorded |
 | A mistake in the distribution | Correctable, with a reason (B-29) — never by booking it a second time |
 | Changing a bet row | One row per period (enforced through the UK `(participant_id, bet_period_id)`) |
 | Bonus number | Per ticket, from the lot number — a bet row is only the six numbers |
@@ -167,8 +170,11 @@ in this order.
 - B-12: because the fee is charged once, the total is generally **not** a multiple of the row count. The shares are split in whole cents with the remainder on the first, so they add back up to the ticket exactly — rounding each share separately would under-bill the syndicate by a cent per ticket
 - B-12: the ticket and all of its fees are written in one transaction. Either everybody on it is billed or it has not been handed in — a ticket with half its fees could not be completed, and not be repeated either, because its period was taken
 - B-12: the rows are copied into **TicketRow** as a snapshot — a later correction to the **BetRow** does not change submitted tickets
-- B-13: `total_winnings` = the sum of all **TicketDrawResult** of the year. An **active** member shares in every draw of it, whatever they paid. An **inactive** one shares only in the draws of tickets whose **Fee** is settled — `paid`, or `waived`, because then the syndicate decided not to ask for it. Each ticket's winnings are split evenly among those entitled to it; the rounding difference goes onto the first share
-- B-13: every member has a share on record, `0.00` included. `share_per_participant` is what an active member gets. `409` when a ticket won something and nobody is entitled to it — money is not quietly dropped
+- B-13: **not before every draw is in.** `409` until the last Wednesday or Saturday of the year has come, and as long as a draw one of its tickets played in has no recorded winnings — a draw nobody entered counts as missing too. Days on which no ticket played do not hold it up
+- B-13: `total_winnings` = the sum of all **TicketDrawResult** of the year. An **active** member shares in every draw of it, whatever they have paid: a fee is collected after the ticket went in, so at the first draw hardly anybody has. An **inactive** one shares in the draws of the tickets they were on. Each ticket's winnings are split evenly among those entitled to it; the rounding difference goes onto the first share
+- B-13: **open fees of the year are taken off the share**, of active and inactive members alike and down to zero, never below — a distribution does not send anybody a bill. A waived fee is not owed. What is withheld stays with the syndicate, which advanced the ticket, and is not shared out among the others. The fee itself stays open: who pays it later gets the difference through a correction (B-29)
+- B-13: the administrator sees all of this **before** booking it, `GET /admin/tipp-years/{id}/payout`: who gets what, who has not paid everything and gets less for it, and which draws are missing. Once booked the same address answers with what was booked. The participant is told in B-04 that open fees make their share smaller, and by how much
+- B-13: every member has a share on record, `0.00` included, with what they won and what they owed. `share_per_participant` is what an active member won
 - B-13: `409` when the tipp year is not `closed`, or a distribution already exists. The second is asked of the **Payout**, not of the status: B-18 can set the status back, and what was distributed stays distributed
 - B-29: takes a **reason** (`400` without one) and, optionally, the draws whose winnings were wrong, in the two shapes B-23 allows. The shares are always computed from scratch by the rule of B-13; nobody types one in. Without any draw it answers a change in what the shares rest on — a fee paid late, somebody marked inactive by mistake
 - B-29: once a year is distributed this is the **only** way its winnings change; B-09 answers `409`. Changed on their own they left every participant looking at a total their share did not come from. A forgotten draw can still be recorded (B-08), and its winnings come in with a correction
@@ -184,7 +190,7 @@ in this order.
 - B-25: the name is the only thing corrected. It is not copied into any read model — fees, rows, memberships and payout shares join the participant — so one write fixes it everywhere, and the event keeps the previous name for the history
 - B-25: `409` on renaming to the name they already have, and on setting the status they already have. An event that describes no change does not belong in the history
 - B-25: **there is no delete.** A participant is referenced by memberships, bet rows, fees and payout shares of played years; removing the row would take those with it or leave them pointing nowhere. `is_active = false` says "plays no more" and changes only what happens next
-- B-25: an inactive participant is on **no new ticket** and is not billed for one, although their membership stays. Tickets already handed in keep their row and their fee, and somebody reactivated is on the next one again. What they get from the yearly distribution depends on what they paid for, see B-13
+- B-25: an inactive participant is on **no new ticket** and is not billed for one, although their membership stays. Tickets already handed in keep their row and their fee, and somebody reactivated is on the next one again. They share in the draws of the tickets they were on, see B-13
 - B-25: an inactive participant is refused by **B-11** (`409`) and left out of `GET /admin/participants?active=true`, which is what the pickers ask for. The roster itself shows everybody — otherwise nobody could be brought back
 - B-25: `isActive` is required on the status route. A body without it would deactivate somebody by default, which is not a request anybody made
 

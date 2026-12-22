@@ -64,6 +64,22 @@ final class DateRange
         return $this->start <= $other->start && $this->end >= $other->end;
     }
 
+    /**
+     * The last day in the range `$matches` says yes to, or null if none does.
+     *
+     * @param callable(DateTimeImmutable): bool $matches
+     */
+    public function lastDay(callable $matches): ?DateTimeImmutable
+    {
+        for ($day = $this->end; $day >= $this->start; $day = $day->modify('-1 day')) {
+            if ($matches($day)) {
+                return $day;
+            }
+        }
+
+        return null;
+    }
+
     public function dayCount(): int
     {
         return (int) $this->start->diff($this->end)->days + 1;

@@ -235,7 +235,12 @@
       v-if="year.status === 'distributed'"
       :tipp-year-id="year.tippYearId"
       @corrected="reload"
-    />
+    >
+      <PayoutOverview
+        v-if="payoutQuery.data"
+        :payout="payoutQuery.data"
+      />
+    </PayoutCorrection>
 
     <!-- B-13 -->
     <div
@@ -243,6 +248,10 @@
       class="card section"
     >
       <h3>Jahresausschüttung buchen</h3>
+      <PayoutOverview
+        v-if="payoutQuery.data"
+        :payout="payoutQuery.data"
+      />
       <form @submit.prevent="distributePayout">
         <div class="field">
           <label for="p-note">Notiz</label>
@@ -260,13 +269,14 @@
         </label>
         <p class="state note">
           Alle Gewinne des Jahres werden gleichmäßig auf die aktiven Teilnehmer verteilt —
-          unabhängig davon, wie viele Perioden jemand bezahlt hat. Wer inaktiv ist, wird nur
-          an den Ziehungen beteiligt, deren Schein er bezahlt hat oder deren Gebühr erlassen
-          wurde. Möglich erst, wenn das Tippjahr abgeschlossen ist.
+          unabhängig davon, wie viele Perioden jemand gespielt hat. Wer inaktiv ist, wird nur
+          an den Ziehungen der Scheine beteiligt, auf denen er stand. Offene Gebühren werden
+          vom Anteil abgezogen. Möglich erst, wenn das Tippjahr abgeschlossen ist und alle
+          Ziehungen ausgewertet sind.
         </p>
         <button
           class="btn-danger"
-          :disabled="!payout.confirm || payoutCmd.pending"
+          :disabled="!payout.confirm || payoutCmd.pending || !payoutQuery.data?.ready"
           type="submit"
         >
           {{ payoutCmd.pending ? 'Wird gesendet …' : 'Ausschüttung buchen' }}
@@ -282,6 +292,7 @@ import { computed, onMounted, reactive, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import CommandFeedback from '@/components/CommandFeedback.vue'
 import PayoutCorrection from '@/components/PayoutCorrection.vue'
+import PayoutOverview from '@/components/PayoutOverview.vue'
 import TippYearChecklist from '@/components/TippYearChecklist.vue'
 import TippYearStatusSelect from '@/components/TippYearStatusSelect.vue'
 import api from '@/services/api'
@@ -305,6 +316,7 @@ const tippYearId = computed(() => Number(route.params.tippYearId))
 const years = useQuery()
 const periods = useQuery()
 const people = useQuery()
+const payoutQuery = useQuery()
 
 const submitTicketCmd = useCommand()
 const payoutCmd = useCommand()
@@ -363,7 +375,8 @@ const applicableFee = computed(() => applicableProcessingFee(
 function reload() {
   return Promise.all([
     years.load(() => api.admin.getTippYears()),
-    periods.load(() => api.admin.getBetPeriods(tippYearId.value))
+    periods.load(() => api.admin.getBetPeriods(tippYearId.value)),
+    payoutQuery.load(() => api.admin.getPayout(tippYearId.value))
   ])
 }
 

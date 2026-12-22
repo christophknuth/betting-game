@@ -1,22 +1,32 @@
 import { test, expect } from '@playwright/test'
-import { enterAdmin, loginAs, navigateTo, readFixture } from './fixtures'
+import { enterAdmin, loginAs, navigateTo } from './fixtures'
+import { command, previousFreeYear, seedTippYear, token } from './global-setup'
 
 // The API answers in the browser's language, and the refusal below is read
 test.use({ locale: 'de-DE' })
 
 /**
- * B-13 and B-29 through the interface: distribute the seeded year, correct the
- * winnings of its one draw, and see the new share as the participant.
+ * B-13 and B-29 through the interface: see who owes something, distribute the
+ * year, correct the winnings of its one draw, and find the new share - and the
+ * reason it is smaller - as the participant.
  *
- * It changes the seeded year for good, so it has to run after the specs that
- * read it - which it does, files run in alphabetical order.
+ * It seeds a year of its own. The one from the global setup is this year or a
+ * later one, and a year is only distributed after its last draw.
  */
 test('a distribution is booked, and corrected with a reason (B-13, B-29)', async ({ page, browser }) => {
-  const { tippYearId, drawId } = readFixture()
+  const adminToken = await token('admin', 'admin123')
+  const { tippYearId, drawId } = await seedTippYear(
+    command(adminToken),
+    await previousFreeYear(adminToken)
+  )
 
   await loginAs(page, 'admin', 'admin123')
   await enterAdmin(page)
   await page.goto(`/admin/tipp-years/${tippYearId}`)
+
+  // 50.00 won, 25.00 each - and nobody has paid the 1.20 for the ticket
+  await expect(page.locator('.state.warning')).toContainText('nicht alle Gebühren bezahlt')
+  await expect(page.locator('tr', { hasText: 'Test User' })).toContainText('23,80')
 
   await page.getByRole('checkbox', { name: /Ja, ausschütten/ }).check()
   await page.getByRole('button', { name: 'Ausschüttung buchen' }).click()
@@ -30,7 +40,7 @@ test('a distribution is booked, and corrected with a reason (B-13, B-29)', async
   await page.getByRole('button', { name: 'Anteile neu berechnen' }).click()
   await expect(page.getByText('dieselbe Ausschüttung wie bisher')).toBeVisible()
 
-  // The winnings were 50.00 - 25.00 each - and should have been 80.00
+  // The winnings should have been 80.00
   // through the link in the card, which says that this is the way
   await page.getByRole('main').getByRole('link', { name: 'Ziehungen' }).click()
   await page.locator('#tippYear').selectOption(String(tippYearId))
@@ -43,8 +53,8 @@ test('a distribution is booked, and corrected with a reason (B-13, B-29)', async
   const participant = await (await browser.newContext()).newPage()
   await loginAs(participant, 'testuser', 'test123')
   await navigateTo(participant, 'Gewinnanteil', '/payout-share')
-  // Unasked, the page shows the year running today - on a stack seeded before
-  // that is an earlier one
+  // Unasked, the page shows the year running today
   await participant.getByLabel('Tippjahr').selectOption(String(tippYearId))
-  await expect(participant.locator('.figure')).toHaveText(/40,00/)
+  await expect(participant.locator('.figure')).toHaveText(/38,80/)
+  await expect(participant.locator('.state.warning')).toContainText('von 40,00 € auf 38,80 €')
 })

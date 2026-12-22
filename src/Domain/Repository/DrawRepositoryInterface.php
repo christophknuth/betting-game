@@ -33,8 +33,16 @@ interface DrawRepositoryInterface
     public function totalWinnings(int $tippYearId): float;
 
     /**
+     * B-13: the days a ticket of this year played on and whose winnings are not
+     * recorded - because the draw was never entered, or only its numbers.
+     *
+     * @return list<string> 'Y-m-d', earliest first
+     */
+    public function drawDaysWithoutWinnings(int $tippYearId): array;
+
+    /**
      * B-13: the same sum by the ticket that won it - who shares in it depends
-     * on who paid for that ticket.
+     * on who was on that ticket.
      *
      * @return array<int, float> ticket id => amount
      */

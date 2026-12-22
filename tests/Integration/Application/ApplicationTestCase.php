@@ -17,7 +17,9 @@ use BettingGame\Application\Command\EvaluateDrawRows;
 use BettingGame\Application\Command\CreateParticipantHandler;
 use BettingGame\Application\Command\CreateTippYearHandler;
 use BettingGame\Application\Command\DistributePayoutHandler;
+use BettingGame\Application\Command\RecordDrawCommand;
 use BettingGame\Application\Command\RecordDrawHandler;
+use BettingGame\Application\Command\RecordDrawWinningsCommand;
 use BettingGame\Application\Command\RecordDrawWinningsHandler;
 use BettingGame\Application\Command\RecordFeePaymentHandler;
 use BettingGame\Application\Command\RegisterParticipantHandler;
@@ -31,9 +33,11 @@ use BettingGame\Application\Query\GetMembershipsHandler;
 use BettingGame\Application\Query\GetMyRegistrationHandler;
 use BettingGame\Application\Query\GetParticipantFeesHandler;
 use BettingGame\Application\Query\GetParticipantsHandler;
+use BettingGame\Application\Query\GetPayoutHandler;
 use BettingGame\Application\Query\GetPayoutShareHandler;
 use BettingGame\Application\Query\GetTippYearsHandler;
 use BettingGame\Application\Projection\ProjectionManager;
+use BettingGame\Domain\Model\Draw;
 use BettingGame\Domain\ValueObject\TippYearStatus;
 use BettingGame\Infrastructure\Persistence\BetPeriodRepository;
 use BettingGame\Infrastructure\Persistence\BetRowRepository;
@@ -256,6 +260,11 @@ abstract class ApplicationTestCase extends IntegrationTestCase
         return new GetPayoutShareHandler($this->tippYears, $this->draws);
     }
 
+    protected function getPayout(): GetPayoutHandler
+    {
+        return new GetPayoutHandler($this->tippYears, $this->draws, $this->participants);
+    }
+
     protected function getDraws(): GetDrawsHandler
     {
         return new GetDrawsHandler($this->draws, $this->tippYears);
@@ -287,6 +296,42 @@ abstract class ApplicationTestCase extends IntegrationTestCase
     protected function startTippYear(int $tippYearId): void
     {
         $this->changeTippYearStatus($tippYearId, TippYearStatus::RUNNING);
+    }
+
+    /**
+     * Records and closes every draw the year's tickets still wait for, each
+     * without winnings.
+     *
+     * A year is only distributed once they are all in (B-13), and most tests
+     * care about one or two of them. Walks the calendar itself instead of
+     * asking the production code which ones are missing - that answer is under
+     * test.
+     */
+    protected function evaluateRemainingDraws(int $tippYearId): void
+    {
+        $year = $this->tippYears->find($tippYearId);
+        self::assertNotNull($year);
+
+        for ($day = $year->startDate(); $day <= $year->endDate(); $day = $day->modify('+1 day')) {
+            if (!in_array($day->format('N'), ['3', '6'], true)) {
+                continue;
+            }
+
+            if ($this->tickets->findCovering($tippYearId, $day) === null) {
+                continue;
+            }
+
+            $draw = $this->draws->findByDate($day);
+
+            $drawId = $draw?->id() ?? $this->recordDraw()->handle(
+                new RecordDrawCommand($tippYearId, $day->format('Y-m-d'), [44, 45, 46, 47, 48, 49], 0)
+            )->resourceId;
+            self::assertNotNull($drawId);
+
+            if ($draw === null || $draw->status() !== Draw::EVALUATED) {
+                $this->recordDrawWinnings()->handle(new RecordDrawWinningsCommand($drawId, 0.0));
+            }
+        }
     }
 
     protected function closeTippYear(int $tippYearId): void

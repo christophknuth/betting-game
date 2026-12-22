@@ -18,6 +18,9 @@ use DateTimeImmutable;
  * The API says so explicitly: `amount` stays null until the payout is booked,
  * and `provisionalAmount` is the interim figure. Keeping them apart matters,
  * because the provisional one still moves with every draw.
+ *
+ * @phpstan-import-type Share from PayoutShares
+ * @phpstan-import-type Member from PayoutShares
  */
 final class GetPayoutShareHandler
 {
@@ -48,6 +51,8 @@ final class GetPayoutShareHandler
                 // share below was cut from this figure and from no other.
                 'totalWinnings' => Row::float($share, 'total_winnings'),
                 'participantCount' => Row::int($share, 'participant_count'),
+                'grossAmount' => Row::float($share, 'gross_amount'),
+                'outstandingFees' => Row::float($share, 'outstanding_fees'),
                 'amount' => Row::float($share, 'amount'),
                 'provisionalAmount' => null,
                 'paymentStatus' => Row::string($share, 'payment_status'),
@@ -56,6 +61,7 @@ final class GetPayoutShareHandler
         }
 
         $members = $this->tippYears->payoutMembers($tippYear->id());
+        $expected = $this->expectedShare($tippYear->id(), $query->participantId, $members);
 
         return new QueryResult([
             'tippYearId' => $tippYear->id(),
@@ -63,8 +69,12 @@ final class GetPayoutShareHandler
             'tippYearStatus' => $tippYear->status()->value(),
             'totalWinnings' => $this->draws->totalWinnings($tippYear->id()),
             'participantCount' => $members === [] ? null : count($members),
+            // Both are said, because the difference is what needs explaining:
+            // the share is smaller than what was won, and this is by how much.
+            'grossAmount' => $expected['gross_amount'] ?? null,
+            'outstandingFees' => $expected['outstanding_fees'] ?? null,
             'amount' => null,
-            'provisionalAmount' => $this->provisionalAmount($tippYear->id(), $query->participantId, $members),
+            'provisionalAmount' => $expected['amount'] ?? null,
             'paymentStatus' => null,
             'distributedAt' => null,
         ]);
@@ -74,13 +84,15 @@ final class GetPayoutShareHandler
      * Computed the same way the real distribution will be, so the interim
      * figure does not jump when the payout is finally booked.
      *
-     * @param list<array{participantId: int, active: bool, settledTicketIds: list<int>}> $members
+     * @param list<Member> $members
+     *
+     * @return Share|null
      */
-    private function provisionalAmount(int $tippYearId, int $participantId, array $members): ?float
+    private function expectedShare(int $tippYearId, int $participantId, array $members): ?array
     {
         try {
             return PayoutShares::of($this->draws->winningsPerTicket($tippYearId), $members)
-                ->amountFor($participantId);
+                ->shareOf($participantId);
         } catch (BusinessRuleViolationException) {
             // A ticket nobody is entitled to stops the distribution, and there
             // somebody has to act. Here it only means there is no figure yet.

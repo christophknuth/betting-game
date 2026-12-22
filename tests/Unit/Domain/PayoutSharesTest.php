@@ -11,13 +11,13 @@ use PHPUnit\Framework\TestCase;
 final class PayoutSharesTest extends TestCase
 {
     /**
-     * @param list<int> $settledTicketIds
+     * @param list<int> $ticketIds
      *
-     * @return array{participantId: int, active: bool, settledTicketIds: list<int>}
+     * @return array{participantId: int, active: bool, ticketIds: list<int>, outstandingFees: float}
      */
-    private static function member(int $id, bool $active = true, array $settledTicketIds = []): array
+    private static function member(int $id, bool $active = true, array $ticketIds = [], float $owes = 0.0): array
     {
-        return ['participantId' => $id, 'active' => $active, 'settledTicketIds' => $settledTicketIds];
+        return ['participantId' => $id, 'active' => $active, 'ticketIds' => $ticketIds, 'outstandingFees' => $owes];
     }
 
     /** @return list<float> */
@@ -40,7 +40,7 @@ final class PayoutSharesTest extends TestCase
         self::assertSame(33.33, $shares->fullShare());
     }
 
-    public function testSomebodyInactiveSharesInTheTicketsTheySettled(): void
+    public function testSomebodyInactiveSharesInTheTicketsTheyWereOn(): void
     {
         $shares = PayoutShares::of(
             [1 => 90.0, 2 => 100.0],
@@ -49,6 +49,27 @@ final class PayoutSharesTest extends TestCase
 
         self::assertSame([80.0, 80.0, 30.0], self::amounts($shares));
         self::assertSame(80.0, $shares->fullShare(), 'the share of somebody who played the whole year');
+    }
+
+    public function testOpenFeesComeOffTheShareOfWhoeverOwesThem(): void
+    {
+        $shares = PayoutShares::of(
+            [1 => 90.0, 2 => 100.0],
+            [self::member(7), self::member(8, true, [1, 2], 19.2), self::member(9, false, [1], 9.6)]
+        );
+
+        self::assertSame([80.0, 60.8, 20.4], self::amounts($shares), 'nobody else gets more for it');
+        self::assertSame([80.0, 80.0, 30.0], array_column($shares->shares(), 'gross_amount'));
+        self::assertSame(190.0, $shares->total());
+        self::assertSame(80.0, $shares->fullShare());
+    }
+
+    public function testWhoOwesMoreThanTheyWonGetsNothingAndIsNotBilled(): void
+    {
+        $shares = PayoutShares::of([1 => 10.0], [self::member(7), self::member(8, true, [1], 9.6)]);
+
+        self::assertSame([5.0, 0.0], self::amounts($shares));
+        self::assertSame(9.6, $shares->shareOf(8)['outstanding_fees'] ?? null, 'all of it is still named');
     }
 
     public function testTheSharesAlwaysAddUpToTheTotal(): void
@@ -67,8 +88,8 @@ final class PayoutSharesTest extends TestCase
         $shares = PayoutShares::of([1 => 10.0], [self::member(7), self::member(8, false)]);
 
         self::assertSame(2, $shares->count());
-        self::assertSame(0.0, $shares->amountFor(8), 'a member who gets nothing');
-        self::assertNull($shares->amountFor(99), 'not a member at all');
+        self::assertSame(0.0, $shares->shareOf(8)['amount'] ?? null, 'a member who gets nothing');
+        self::assertNull($shares->shareOf(99), 'not a member at all');
     }
 
     public function testAYearThatWonNothingSharesOutNothing(): void

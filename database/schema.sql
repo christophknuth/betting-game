@@ -307,7 +307,11 @@ CREATE TABLE payout_share (
     payout_share_id INT AUTO_INCREMENT PRIMARY KEY,
     payout_id INT NOT NULL,
     participant_id INT NOT NULL,
-    amount DECIMAL(12, 2) NOT NULL COMMENT 'Equal share, independent of periods paid',
+    gross_amount DECIMAL(12, 2) NOT NULL DEFAULT 0.00
+        COMMENT 'Share of the winnings before open fees were taken off',
+    outstanding_fees DECIMAL(12, 2) NOT NULL DEFAULT 0.00
+        COMMENT 'Fees of the year still open when it was booked',
+    amount DECIMAL(12, 2) NOT NULL COMMENT 'What is paid out: gross less open fees, never below zero',
     payment_status ENUM('open', 'paid') DEFAULT 'open',
     paid_at DATETIME NULL,
     FOREIGN KEY (payout_id) REFERENCES payout(payout_id) ON DELETE CASCADE,

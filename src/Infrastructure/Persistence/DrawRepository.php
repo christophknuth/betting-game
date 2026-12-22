@@ -192,6 +192,39 @@ final class DrawRepository extends EventSourcedRepository implements DrawReposit
         return $row === null ? 0.0 : Row::float($row, 'total');
     }
 
+    /**
+     * Counts the calendar rather than the draws that were entered: the one
+     * nobody entered is the one this is about. Which days a ticket plays is
+     * asked with the same condition as everywhere else.
+     *
+     * @return list<string>
+     */
+    public function drawDaysWithoutWinnings(int $tippYearId): array
+    {
+        $rows = $this->db->fetchAll(
+            '
+            WITH RECURSIVE calendar AS (
+                SELECT start_date AS day, end_date FROM tipp_year WHERE tipp_year_id = ?
+                UNION ALL
+                SELECT day + INTERVAL 1 DAY, end_date FROM calendar WHERE day < end_date
+            )
+            SELECT c.day
+            FROM calendar c
+            WHERE WEEKDAY(c.day) IN (2, 5)
+              AND EXISTS (
+                  SELECT 1 FROM ticket WHERE tipp_year_id = ? AND ' . TicketRepository::playsOn('c.day') . '
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM draw d WHERE d.draw_date = c.day AND d.status = ?
+              )
+            ORDER BY c.day
+            ',
+            [$tippYearId, $tippYearId, Draw::EVALUATED]
+        );
+
+        return array_map(static fn (array $row): string => Row::string($row, 'day'), $rows);
+    }
+
     /** @return array<int, float> */
     public function winningsPerTicket(int $tippYearId): array
     {

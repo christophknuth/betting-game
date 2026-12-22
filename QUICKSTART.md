@@ -222,7 +222,14 @@ api PUT /admin/fees/1/payment \
 
 ## 7. Yearly distribution
 
-Distributing works only out of the status `closed`, and only once:
+Distributing works only out of the status `closed`, only once, and only after the last draw of
+the year with the winnings of every draw played recorded. For the year of this walkthrough that
+means: not before 30 December 2026, and with a result — `{"totalAmount":0}` where nothing was
+won — for all eight draws of the ticket. What is missing, and what everybody would get:
+
+```bash
+api GET /admin/tipp-years/1/payout
+```
 
 ```bash
 api PUT /admin/tipp-years/1/status '{"status":"closed"}'
@@ -236,8 +243,9 @@ api POST /admin/tipp-years/1/payout '{"confirm":true,"note":"Year-end 2026"}'
 ```
 
 It is distributed **evenly across all participants of the tipp year**, regardless of how
-many periods anyone paid for. The rounding difference goes onto the first share. Somebody who
-is inactive by then shares only in the draws of the tickets they paid for.
+many periods anyone played. The rounding difference goes onto the first share. Somebody who is
+inactive by then shares only in the draws of the tickets they were on. Open fees of the year are
+taken off everybody's share.
 
 **B-29 — correct it.** The winnings of a distributed year change only this way, together with
 the shares, and only with a reason. Without `draws` the shares are worked out again as they
