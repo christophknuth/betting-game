@@ -125,6 +125,70 @@ final class FileCacheTest extends TestCase
         $this->assertEquals('default', $cache->get('expiring_key', 'default'));
     }
 
+    /**
+     * Two requests at the same time are the ordinary case: every page asks for
+     * two or three things at once. An entry that had just expired was removed by
+     * both, and the warning of the second one ended up in front of its JSON
+     * wherever errors are displayed - an unreadable answer, shown as an empty list.
+     *
+     * In processes of their own, because it takes two to get in each other's way.
+     */
+    public function testSeveralProcessesDoNotGetInEachOthersWay(): void
+    {
+        $worker = <<<'PHP'
+            [, $autoload, $dir, $start] = $argv;
+            require $autoload;
+            set_error_handler(static function (int $level, string $message): bool {
+                // One that is silenced reaches nobody
+                if ((error_reporting() & $level) !== 0) {
+                    echo $message, PHP_EOL;
+                }
+
+                return true;
+            });
+            $cache = new BettingGame\Infrastructure\Cache\FileCache($dir);
+            $expired = serialize(['value' => 'old', 'expires_at' => 1, 'created_at' => 0]);
+            $fresh = str_repeat('x', 200000);
+            time_sleep_until((float) $start);
+            for ($i = 0; $i < 400; $i++) {
+                file_put_contents($dir . '/' . md5('expired') . '.cache', $expired);
+                $cache->get('expired');
+                $cache->has('expired');
+                $cache->delete('expired');
+                $cache->set('fresh', $fresh);
+                if ($cache->get('fresh') !== $fresh) {
+                    echo 'an entry was read half written', PHP_EOL;
+                }
+            }
+            PHP;
+
+        $start = (string) (microtime(true) + 0.3);
+        $processes = [];
+
+        $autoload = dirname(__DIR__, 3) . '/vendor/autoload.php';
+
+        for ($i = 0; $i < 4; $i++) {
+            $process = proc_open(
+                [PHP_BINARY, '-r', $worker, '--', $autoload, $this->cacheDir, $start],
+                [1 => ['file', $this->cacheDir . "/$i.out", 'w'], 2 => ['file', $this->cacheDir . "/$i.out", 'a']],
+                $pipes
+            );
+            self::assertIsResource($process);
+            $processes[] = $process;
+        }
+
+        $output = '';
+
+        foreach ($processes as $i => $process) {
+            self::assertSame(0, proc_close($process));
+            $output .= file_get_contents($this->cacheDir . "/$i.out");
+            unlink($this->cacheDir . "/$i.out");
+        }
+
+        self::assertSame([], array_count_values(array_filter(explode(PHP_EOL, $output))));
+        self::assertSame([], glob($this->cacheDir . '/*.tmp'), 'nothing half written is left behind');
+    }
+
     public function testInvalidKeyThrowsException(): void
     {
         $this->expectException(CacheInvalidArgumentException::class);
