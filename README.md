@@ -37,7 +37,7 @@ Machine-readable: [betting_game_api.yaml](betting_game_api.yaml) (OpenAPI 3.0.3,
 - **Draws** (`Draw`) produce winnings for the ticket as a whole; they are collected over the
   year and distributed **evenly across all participants** at the end of it. Somebody who
   became inactive shares only in the draws of the tickets they were on, and open fees are
-  taken off everybody's share.
+  taken off everybody's share, which settles them.
 
 ## Architecture
 

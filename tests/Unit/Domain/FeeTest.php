@@ -103,6 +103,66 @@ final class FeeTest extends TestCase
         $fee->waive('   ', 'admin');
     }
 
+    /** B-13: taken off the share is as good as paid. */
+    public function testAFeeSettledWithTheDistributionIsNotOpenAnyMore(): void
+    {
+        $fee = $this->charge();
+        $fee->settleWithDistribution(new DateTimeImmutable('2026-12-01 18:00:00'), 'admin');
+
+        self::assertSame(Fee::OFFSET, $fee->status());
+        self::assertFalse($fee->isOpen());
+        self::assertSame('2026-12-01', $fee->paidAt()?->format('Y-m-d'));
+        self::assertSame('admin', $fee->bookedBy());
+
+        $this->expectException(BusinessRuleViolationException::class);
+        $fee->markPaid('cash', 'admin');
+    }
+
+    public function testAPaidFeeIsNotSettledASecondTime(): void
+    {
+        $fee = $this->charge();
+        $fee->markPaid('cash', 'admin');
+
+        $this->expectException(BusinessRuleViolationException::class);
+        $fee->settleWithDistribution(new DateTimeImmutable('2026-12-01'), 'admin');
+    }
+
+    /** B-29: the payment had been there, only nobody had booked it. */
+    public function testAPaymentMadeBeforeTheDistributionReplacesTheSettlement(): void
+    {
+        $fee = $this->charge();
+        $fee->settleWithDistribution(new DateTimeImmutable('2026-12-01 18:00:00'), 'admin');
+
+        $fee->correctToPaid(new DateTimeImmutable('2026-01-20'), 'admin');
+
+        self::assertSame(Fee::PAID, $fee->status());
+        self::assertSame('2026-01-20', $fee->paidAt()?->format('Y-m-d'));
+    }
+
+    public function testAPaymentOnTheDayOfTheDistributionStillCounts(): void
+    {
+        $fee = $this->charge();
+        $fee->settleWithDistribution(new DateTimeImmutable('2026-12-01 08:00:00'), 'admin');
+        $fee->correctToPaid(new DateTimeImmutable('2026-12-01 09:00:00'), 'admin');
+
+        self::assertSame(Fee::PAID, $fee->status());
+    }
+
+    public function testAPaymentAfterTheDistributionDoesNot(): void
+    {
+        $fee = $this->charge();
+        $fee->settleWithDistribution(new DateTimeImmutable('2026-12-01'), 'admin');
+
+        $this->expectException(BusinessRuleViolationException::class);
+        $fee->correctToPaid(new DateTimeImmutable('2026-12-02'), 'admin');
+    }
+
+    public function testAnOpenFeeIsPaidTheOrdinaryWay(): void
+    {
+        $this->expectException(BusinessRuleViolationException::class);
+        $this->charge()->correctToPaid(new DateTimeImmutable('2026-01-20'), 'admin');
+    }
+
     public function testSettlingBumpsTheVersion(): void
     {
         $fee = Fee::fromProjection(

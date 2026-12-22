@@ -258,6 +258,10 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
             $ticketIds[Row::int($fee, 'participant_id')][] = Row::int($fee, 'ticket_id');
         }
 
+        // `offset` counts as outstanding: it was, and it came off the share for
+        // that. A correction works the same share out again and must not find
+        // the debt gone because the first distribution took it.
+        //
         // Always in this order: the first one carries the rounding difference,
         // and that must not wander from one member to another.
         $members = $this->db->fetchAll(
@@ -268,7 +272,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                    JOIN ticket t ON t.ticket_id = f.ticket_id
                   WHERE t.tipp_year_id = m.tipp_year_id
                     AND f.participant_id = m.participant_id
-                    AND f.payment_status = 'open') AS outstanding_fees
+                    AND f.payment_status IN ('open', 'offset')) AS outstanding_fees
             FROM membership m
             JOIN participant p ON p.participant_id = m.participant_id
             WHERE m.tipp_year_id = ? AND m.status = 'active'

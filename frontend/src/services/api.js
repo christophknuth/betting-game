@@ -247,9 +247,10 @@ export default {
     },
 
     /**
-     * B-29: `{ reason, draws? }`. Each draw carries its id and the same
-     * winnings recordDrawWinnings takes; without any, only the shares are
-     * worked out again.
+     * B-29: `{ reason, draws?, payments? }`. Each draw carries its id and the
+     * same winnings recordDrawWinnings takes, each payment a settled fee and
+     * the day it had been paid; without either, only the shares are worked out
+     * again.
      */
     correctPayout(tippYearId, data, idempotencyKey) {
       return client.put(`/admin/tipp-years/${tippYearId}/payout`, data, command(idempotencyKey))

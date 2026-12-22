@@ -267,6 +267,7 @@ final class Container
             Command\RecordFeePaymentHandler::class => \DI\autowire(),
             Command\RegisterParticipantHandler::class => \DI\autowire(),
             Command\RenameParticipantHandler::class => \DI\autowire(),
+            Command\SettleOpenFees::class => \DI\autowire(),
             Command\SubmitTicketHandler::class => \DI\autowire(),
 
             // Query handlers

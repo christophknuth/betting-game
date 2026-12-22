@@ -11,11 +11,14 @@ use BettingGame\Application\Command\CorrectDrawCommand;
 use BettingGame\Application\Command\CorrectDrawHandler;
 use BettingGame\Application\Command\CreateBetPeriodCommand;
 use BettingGame\Application\Command\CreateTippYearCommand;
+use BettingGame\Application\Command\DistributePayoutCommand;
+use BettingGame\Application\Command\DistributePayoutHandler;
 use BettingGame\Application\Command\EvaluateDrawRows;
 use BettingGame\Application\Command\RecordDrawCommand;
 use BettingGame\Application\Command\RecordDrawHandler;
 use BettingGame\Application\Command\RecordDrawWinningsCommand;
 use BettingGame\Application\Command\RecordDrawWinningsHandler;
+use BettingGame\Application\Command\SettleOpenFees;
 use BettingGame\Application\Command\SubmitTicketCommand;
 use BettingGame\Application\Command\SubmitTicketHandler;
 use BettingGame\Domain\Model\Draw;
@@ -23,6 +26,7 @@ use BettingGame\Domain\Model\Fee;
 use BettingGame\Domain\Repository\DrawRepositoryInterface;
 use BettingGame\Domain\Repository\FeeRepositoryInterface;
 use BettingGame\Domain\ValueObject\DrawSchedule;
+use DateTimeImmutable;
 use RuntimeException;
 
 /**
@@ -41,7 +45,7 @@ final class AtomicCommandTest extends ApplicationTestCase
 {
     private const TABLES = [
         'event_store', 'event_stream', 'ticket', 'ticket_row', 'fee',
-        'draw', 'ticket_draw_result', 'ticket_row_match',
+        'draw', 'ticket_draw_result', 'ticket_row_match', 'tipp_year', 'payout', 'payout_share',
     ];
 
     private int $tippYearId;
@@ -152,6 +156,30 @@ final class AtomicCommandTest extends ApplicationTestCase
         self::assertSame(Draw::DRAWN, $this->draws->find($drawId)?->status());
     }
 
+    /** Shares with a fee taken off that is still open would charge it twice. */
+    public function testADistributionThatCannotSettleEveryFeeIsNotBooked(): void
+    {
+        $this->givenAnEvaluatedTicket();
+        $this->evaluateRemainingDraws($this->tippYearId);
+        $this->closeTippYear($this->tippYearId);
+        $before = $this->snapshot();
+        $command = new DistributePayoutCommand($this->tippYearId, true);
+        $later = new DateTimeImmutable('2027-01-01');
+
+        $handler = new DistributePayoutHandler(
+            $this->tippYears,
+            $this->draws,
+            new SettleOpenFees($this->feesThatFailFor(8)),
+            $this->transaction
+        );
+
+        $this->assertBreaks(static fn () => $handler->handle($command, $later));
+        self::assertSame($before, $this->snapshot());
+
+        $this->distributePayout()->handle($command, $later);
+        self::assertSame([], $this->fees->findOpenOf($this->tippYearId));
+    }
+
     /** Joining rather than committing early is what makes the outer one mean anything. */
     public function testANestedTransactionLeavesTheCommitToTheOuterOne(): void
     {
@@ -192,6 +220,7 @@ final class AtomicCommandTest extends ApplicationTestCase
     {
         $fees = self::createStub(FeeRepositoryInterface::class);
         $fees->method('nextIdentity')->willReturnCallback($this->fees->nextIdentity(...));
+        $fees->method('findOpenOf')->willReturnCallback($this->fees->findOpenOf(...));
         $fees->method('save')->willReturnCallback(function (Fee $fee) use ($participantId): void {
             if ($fee->participantId() === $participantId) {
                 throw new RuntimeException('injected');

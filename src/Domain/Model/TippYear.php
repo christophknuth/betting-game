@@ -291,6 +291,8 @@ final class TippYear
      * @param list<array<string, mixed>> $previousShares
      * @param list<int>                  $drawIds draws whose winnings were
      *     corrected along with it
+     * @param list<int>                  $feeIds fees that had been paid and
+     *     were taken off all the same
      */
     public function correctPayout(
         PayoutShares $shares,
@@ -298,7 +300,8 @@ final class TippYear
         array $previousShares,
         array $drawIds,
         string $reason,
-        ?string $bookedBy = null
+        ?string $bookedBy = null,
+        array $feeIds = []
     ): void {
         // Money people were told about is changing. The figures say what
         // changed; only this says why.
@@ -318,7 +321,8 @@ final class TippYear
             $previousShares,
             $drawIds,
             trim($reason),
-            $bookedBy
+            $bookedBy,
+            $feeIds
         ));
     }
 

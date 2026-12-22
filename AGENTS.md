@@ -26,7 +26,7 @@ PHP 8.4, no framework, onion architecture with event sourcing and CQRS.
 - **Draws** (`Draw`) produce winnings for the ticket as a whole; they are collected over the
   year and distributed **evenly across all participants** at the end of it. Somebody who
   became inactive shares only in the draws of the tickets they were on, and open fees are
-  taken off everybody's share (`PayoutShares`).
+  taken off everybody's share (`PayoutShares`) and settled with it (`Fee::OFFSET`).
 
 **Expansion stage: base, plus E1-01.** Participants only read, the administrator writes
 everything — with one exception: **self-registration** (`POST /registrations`) creates a
@@ -458,7 +458,11 @@ tables, a route without the `command` flag, a controller method with
 - **"Distributed" is a payout, not a status.** B-18 can set the status back or set it
   without anything having been distributed. Whoever needs to know whether money was shared
   out asks `findPayout()`. From then on the year's winnings change only through
-  `CorrectPayoutHandler` (B-29), together with the shares.
+  `CorrectPayoutHandler` (B-29), together with the shares — and so does a fee that had been
+  paid but not booked.
+- **`offset` is settled, and still outstanding for the shares.** `payoutMembers()` counts it
+  like an open fee, because it came off the share for exactly that. Counting only `open` would
+  have every correction pay the fee out again.
 - **Dates come in through `Input::date()`**, never through `Input::string()`. The handlers hand
   the text to `DateTimeImmutable`, which throws on nonsense — a `500` for a typo — and turns 30
   February into 2 March without a word.

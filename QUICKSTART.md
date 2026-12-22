@@ -245,15 +245,18 @@ api POST /admin/tipp-years/1/payout '{"confirm":true,"note":"Year-end 2026"}'
 It is distributed **evenly across all participants of the tipp year**, regardless of how
 many periods anyone played. The rounding difference goes onto the first share. Somebody who is
 inactive by then shares only in the draws of the tickets they were on. Open fees of the year are
-taken off everybody's share.
+taken off everybody's share and are settled with that (`offset`).
 
 **B-29 — correct it.** The winnings of a distributed year change only this way, together with
-the shares, and only with a reason. Without `draws` the shares are worked out again as they
-are — after a fee was paid late, for instance.
+the shares, and only with a reason. `payments` brings in a fee that had been paid before the
+distribution and was not booked. Without either the shares are worked out again as they are —
+after somebody was marked inactive by mistake, for instance.
 
 ```bash
 api PUT /admin/tipp-years/1/payout \
   '{"reason":"Misread the statement","draws":[{"drawId":1,"totalAmount":150.00}]}'
+api PUT /admin/tipp-years/1/payout \
+  '{"reason":"Paid in cash, never booked","payments":[{"feeId":2,"paidAt":"2026-01-20"}]}'
 ```
 
 ## 8. The participant's view

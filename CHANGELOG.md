@@ -6,6 +6,19 @@ what was changed when, and why.
 
 ---
 
+## A distribution ends every open payment (2026-12-22)
+
+A fee taken off a share stayed `open`. The list went on asking for it, and whoever paid would
+have needed a correction to get the money back. Taken off is as good as paid: every open fee of
+the year becomes `offset` in the transaction that books the shares, also where the share was too
+small to cover it (migration `0007`). It takes no payment after that.
+
+That closed the way in which a forgotten booking used to be put right — book the payment, then
+correct the distribution. The correction (B-29) takes it along instead: the fee and the day, which
+cannot lie after the distribution.
+
+---
+
 ## What a request says is taken at its word, or refused (2026-12-22)
 
 The smaller findings of the review. In each of them the API accepted something and did not do it.

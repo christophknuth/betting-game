@@ -24,6 +24,7 @@ use BettingGame\Application\Command\RecordDrawWinningsHandler;
 use BettingGame\Application\Command\RecordFeePaymentHandler;
 use BettingGame\Application\Command\RegisterParticipantHandler;
 use BettingGame\Application\Command\RenameParticipantHandler;
+use BettingGame\Application\Command\SettleOpenFees;
 use BettingGame\Application\Command\SubmitTicketHandler;
 use BettingGame\Application\Query\GetBetPeriodsHandler;
 use BettingGame\Application\Query\GetBetRowHandler;
@@ -209,6 +210,8 @@ abstract class ApplicationTestCase extends IntegrationTestCase
             $this->tippYears,
             $this->draws,
             $this->bookDrawWinnings(),
+            $this->fees,
+            new SettleOpenFees($this->fees),
             $this->transaction
         );
     }
@@ -220,7 +223,12 @@ abstract class ApplicationTestCase extends IntegrationTestCase
 
     protected function distributePayout(): DistributePayoutHandler
     {
-        return new DistributePayoutHandler($this->tippYears, $this->draws);
+        return new DistributePayoutHandler(
+            $this->tippYears,
+            $this->draws,
+            new SettleOpenFees($this->fees),
+            $this->transaction
+        );
     }
 
     protected function changeTippYearStatusHandler(): ChangeTippYearStatusHandler

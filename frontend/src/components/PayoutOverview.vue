@@ -23,7 +23,8 @@
   >
     <strong>{{ names }} {{ debtors.length === 1 ? 'hat' : 'haben' }} nicht alle Gebühren bezahlt.</strong>
     Die offenen Beträge {{ payout.distributed ? 'wurden' : 'werden' }} vom Anteil abgezogen, zusammen
-    {{ formatAmount(payout.totalWithheld) }}.
+    {{ formatAmount(payout.totalWithheld) }}. Sie gelten {{ payout.distributed ? 'seit' : 'mit' }} der
+    Ausschüttung als beglichen.
   </p>
 
   <div
@@ -46,7 +47,7 @@
             scope="col"
             class="numeric"
           >
-            Offene Gebühren
+            {{ payout.distributed ? 'Verrechnete Gebühren' : 'Offene Gebühren' }}
           </th>
           <th
             scope="col"

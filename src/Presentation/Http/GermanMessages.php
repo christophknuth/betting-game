@@ -126,6 +126,17 @@ final class GermanMessages
         'A fee must be a positive amount' => 'Eine Gebühr muss ein positiver Betrag sein',
         'Waiving a fee requires a reason' => 'Der Erlass einer Gebühr braucht einen Grund',
         'This fee is already %s' => 'Diese Gebühr steht bereits auf „%s"',
+        'This fee was settled with the distribution. '
+        . 'A payment made before that is entered by correcting the distribution.'
+            => 'Diese Gebühr ist mit der Ausschüttung verrechnet. Eine frühere Zahlung, die '
+                . 'nicht gebucht wurde, wird über die Korrektur der Ausschüttung nachgetragen.',
+        'Fee %d was not taken off a share, there is nothing to correct'
+            => 'Die Gebühr %d wurde nicht vom Anteil abgezogen, es gibt nichts zu korrigieren',
+        'The distribution settled this fee on %s, a payment on %s is too late for it'
+            => 'Die Gebühr wurde am %s mit der Ausschüttung verrechnet, eine Zahlung vom %s '
+                . 'kommt dafür zu spät',
+        'Fee %d is listed twice' => 'Die Gebühr %d ist doppelt angegeben',
+        'Fee %d does not belong to tipp year %d' => 'Die Gebühr %d gehört nicht zum Tippjahr %d',
         'This fee is %s and cannot be reopened'
             => 'Diese Gebühr steht auf „%s" und lässt sich nicht wieder öffnen',
         'Only a closed tipp year can be distributed'
@@ -214,6 +225,8 @@ final class GermanMessages
             => 'Ein Kommando wurde ohne Idempotenzschlüssel abgelehnt',
         'commandId must be a UUID' => 'Die commandId muss eine UUID sein',
         'draws must be an array' => 'draws muss eine Liste sein',
+        'payments must be an array' => 'payments muss eine Liste sein',
+        'Each payment must be an object' => 'Jede Zahlung muss ein Objekt sein',
         'Each draw must be an object' => 'Jede Ziehung muss ein Objekt sein',
         'This idempotency key was already used for a different request'
             => 'Dieser Idempotency-Key gehört bereits zu einer anderen Anfrage',
