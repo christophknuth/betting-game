@@ -66,6 +66,7 @@ final class GetAuditTrailHandler
                 'eventId' => $record->event->eventId(),
                 'eventType' => $record->event->eventType(),
                 'occurredAt' => $record->event->occurredAt()->format('c'),
+                'issuedBy' => $record->issuedBy,
                 'causationId' => $record->event->causationId(),
                 'correlationId' => $record->event->correlationId(),
                 'data' => $record->event->toArray(),

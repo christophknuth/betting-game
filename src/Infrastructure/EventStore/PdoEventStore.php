@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace BettingGame\Infrastructure\EventStore;
 
 use BettingGame\Domain\Event\DomainEvent;
+use BettingGame\Application\Command\CommandContext;
 use BettingGame\Domain\Event\BetPeriodCreated;
 use BettingGame\Domain\Event\BetRowAssigned;
 use BettingGame\Domain\Event\BetRowReplaced;
@@ -32,8 +33,14 @@ use PDO;
 
 final class PdoEventStore implements EventStoreInterface
 {
+    /**
+     * The context is required rather than defaulted: PHP-DI passes over an
+     * optional parameter, and the store would then ask an empty one of its own
+     * while the Kernel fills another.
+     */
     public function __construct(
-        private Db $db
+        private Db $db,
+        private CommandContext $context
     ) {
         $this->db->pdo()->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     }
@@ -71,6 +78,15 @@ final class PdoEventStore implements EventStoreInterface
             foreach ($events as $event) {
                 $version++;
 
+                // An event that says itself what caused it is believed; none
+                // does so far, and then it is the command being executed.
+                $causationId = $event->causationId() ?? $this->context->commandId();
+                $metadata = [
+                    ...$event->metadata(),
+                    'causation_id' => $causationId,
+                    'issued_by' => $this->context->issuedBy(),
+                ];
+
                 $this->db->execute(
                     '
                     INSERT INTO event_store (
@@ -84,9 +100,9 @@ final class PdoEventStore implements EventStoreInterface
                         $version,
                         $event->eventType(),
                         json_encode($event->toArray(), JSON_THROW_ON_ERROR),
-                        json_encode($event->metadata(), JSON_THROW_ON_ERROR),
+                        json_encode($metadata, JSON_THROW_ON_ERROR),
                         $event->occurredAt()->format('Y-m-d H:i:s.u'),
-                        $event->causationId(),
+                        $causationId,
                         $event->correlationId(),
                     ]
                 );
@@ -239,7 +255,8 @@ final class PdoEventStore implements EventStoreInterface
             $records[] = new RecordedEvent(
                 Row::int($row, 'event_store_id'),
                 Row::int($row, 'version'),
-                $this->deserializeEvent($row)
+                $this->deserializeEvent($row),
+                Row::nullableString(Row::json($row, 'metadata'), 'issued_by')
             );
         }
 

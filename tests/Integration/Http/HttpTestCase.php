@@ -143,6 +143,7 @@ abstract class HttpTestCase extends ApplicationTestCase
             // E1-01: the kernel resolves a token without a participant_id claim
             // through the account it names.
             $this->participants,
+            $this->commandContext,
             // Captured rather than silenced: what the kernel logs about a
             // command is now the only record of it outside the database, since
             // the interface stopped printing command ids. CommandLoggingTest

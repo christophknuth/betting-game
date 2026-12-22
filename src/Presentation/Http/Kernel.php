@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BettingGame\Presentation\Http;
 
+use BettingGame\Application\Command\CommandContext;
 use BettingGame\Domain\Repository\CommandLogRepositoryInterface;
 use BettingGame\Domain\Repository\ParticipantRepositoryInterface;
 use BettingGame\Infrastructure\Auth\AuthMiddleware;
@@ -34,6 +35,7 @@ final class Kernel
         private ErrorMapper $errors,
         private CommandLogRepositoryInterface $commandLog,
         private ParticipantRepositoryInterface $participants,
+        private CommandContext $context,
         private LoggerInterface $logger
     ) {
     }
@@ -193,15 +195,16 @@ final class Kernel
         $commandType = $this->commandType($handler);
         $idempotencyKey = $request->header(self::IDEMPOTENCY_HEADER);
         $commandId = Uuid::uuid4()->toString();
+        $issuedBy = $this->actor($request);
+        $fingerprint = $this->fingerprint($request);
 
-        if (!$this->commandLog->claim($commandId, $commandType, $idempotencyKey)) {
-            $this->logger->info('Command replayed from its idempotency key', [
-                'command' => $commandType,
-                'actor' => $this->actor($request),
-            ]);
-
-            return $this->replay($idempotencyKey);
+        if (!$this->commandLog->claim($commandId, $commandType, $idempotencyKey, $issuedBy, $fingerprint)) {
+            return $this->replay($idempotencyKey, $fingerprint, $commandType, $issuedBy);
         }
+
+        // From here to the end of the handler, every event written names this
+        // command as its cause (OPS-03).
+        $this->context->begin($commandId, $issuedBy);
 
         try {
             $response = $this->invoke($handler, $request, $vars);
@@ -226,6 +229,8 @@ final class Kernel
             ]);
 
             return $mapped;
+        } finally {
+            $this->context->end();
         }
 
         // The handler minted its own id; the log's primary key is the one a
@@ -270,10 +275,37 @@ final class Kernel
     }
 
     /**
-     * Returns what the first attempt with this key produced.
+     * What an idempotency key stands for: this content, sent there, by this
+     * account.
+     *
+     * The account by its `sub` and not by its name, which can change hands.
      */
-    private function replay(?string $idempotencyKey): JsonResponse
+    private function fingerprint(Request $request): string
     {
+        $subject = $request->attribute('subject');
+
+        return hash('sha256', implode("\n", [
+            is_string($subject) ? $subject : $this->actor($request),
+            $request->method(),
+            $request->uri(),
+            $request->rawBody(),
+        ]));
+    }
+
+    /**
+     * Returns what the first attempt with this key produced - to whoever made
+     * that attempt.
+     *
+     * A key that comes with anything else is not a retry. Answering it with the
+     * stored response would tell the caller that something happened which did
+     * not, and hand them the result of somebody else's command.
+     */
+    private function replay(
+        ?string $idempotencyKey,
+        string $fingerprint,
+        string $commandType,
+        string $issuedBy
+    ): JsonResponse {
         if ($idempotencyKey === null) {
             throw new RuntimeException('A command was rejected without an idempotency key');
         }
@@ -285,6 +317,23 @@ final class Kernel
             // just tell the caller to retry rather than guess what happened.
             return JsonResponse::conflict('This idempotency key is being processed, retry shortly');
         }
+
+        // Null for a command from before the hash was kept
+        $claimedFor = $previous['request_hash'] ?? null;
+
+        if (is_string($claimedFor) && !hash_equals($claimedFor, $fingerprint)) {
+            $this->logger->warning('Idempotency key reused for a different request', [
+                'command' => $commandType,
+                'actor' => $issuedBy,
+            ]);
+
+            return JsonResponse::conflict('This idempotency key was already used for a different request');
+        }
+
+        $this->logger->info('Command replayed from its idempotency key', [
+            'command' => $commandType,
+            'actor' => $issuedBy,
+        ]);
 
         $body = $previous['response_body'] ?? null;
         $status = $previous['http_status'] ?? null;

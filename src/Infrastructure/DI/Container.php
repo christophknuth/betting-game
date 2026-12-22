@@ -206,6 +206,9 @@ final class Container
             // connection of its own it would enclose nothing.
             Command\Transaction::class => \DI\autowire(PdoTransaction::class),
 
+            // Filled by the Kernel, read by the event store - one instance
+            Command\CommandContext::class => \DI\autowire(),
+
             // Event Store
             EventStoreInterface::class => \DI\autowire(PdoEventStore::class),
 

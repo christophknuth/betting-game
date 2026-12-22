@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BettingGame\Tests\Integration;
 
+use BettingGame\Application\Command\CommandContext;
 use BettingGame\Domain\ValueObject\ParticipantStatus;
 use BettingGame\Infrastructure\EventStore\PdoEventStore;
 use BettingGame\Infrastructure\Persistence\Db;
@@ -24,6 +25,7 @@ abstract class IntegrationTestCase extends TestCase
     protected static ?PDO $pdo = null;
     protected Db $db;
     protected PdoEventStore $eventStore;
+    protected CommandContext $commandContext;
 
     public static function setUpBeforeClass(): void
     {
@@ -81,7 +83,8 @@ abstract class IntegrationTestCase extends TestCase
         }
 
         $this->db = new Db(self::$pdo);
-        $this->eventStore = new PdoEventStore($this->db);
+        $this->commandContext = new CommandContext();
+        $this->eventStore = new PdoEventStore($this->db, $this->commandContext);
 
         $this->truncateAll();
     }

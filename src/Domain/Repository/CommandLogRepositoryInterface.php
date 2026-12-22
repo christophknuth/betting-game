@@ -20,8 +20,17 @@ interface CommandLogRepositoryInterface
      * existing entry instead of executing. Claiming has to happen *before*
      * execution, otherwise two concurrent retries both do the work and only the
      * bookkeeping is deduplicated.
+     *
+     * `$requestHash` is what the key stands for: the same key with another
+     * hash is not a retry but a different request.
      */
-    public function claim(string $commandId, string $commandType, ?string $idempotencyKey): bool;
+    public function claim(
+        string $commandId,
+        string $commandType,
+        ?string $idempotencyKey,
+        string $issuedBy,
+        string $requestHash
+    ): bool;
 
     public function markCompleted(string $commandId, int $status, string $responseBody, ?int $resourceId): void;
 
