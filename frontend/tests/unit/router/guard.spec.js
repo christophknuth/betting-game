@@ -111,6 +111,33 @@ describe('router navigation guard', () => {
     // machine that crosses the line and fails for no reason anyone can act on.
   }, 20000)
 
+  it("does not put Keycloak's answer back into the address", async () => {
+    // The router read the address when it was created, with the answer still in
+    // the fragment; Keycloak clears it while the guard waits. Entered as it was
+    // read, the route would write the login code back into the address bar.
+    await loginAs(['user'])
+
+    await router.push('/fees?tippYearId=3#state=abc&session_state=def&iss=x&code=ghi')
+
+    expect(router.currentRoute.value.fullPath).toBe('/fees?tippYearId=3')
+  })
+
+  it('nor asks Keycloak to return to an address that carries an old answer', async () => {
+    await router.push('/fees#state=abc&error=login_required')
+
+    expect(keycloakService.login).toHaveBeenCalledWith(
+      expect.objectContaining({ redirectUri: expect.stringMatching(/\/fees$/) })
+    )
+  })
+
+  it('leaves any other fragment alone', async () => {
+    await loginAs(['user'])
+
+    await router.push('/fees#offen')
+
+    expect(router.currentRoute.value.fullPath).toBe('/fees#offen')
+  })
+
   it('lets an authenticated participant reach a participant-only route', async () => {
     await loginAs(['user'])
 

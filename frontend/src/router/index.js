@@ -1,6 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
+// What Keycloak appends to the address it returns to: `#state=…&code=…`, or
+// `&error=…` where it had nothing to give.
+const KEYCLOAK_ANSWER = /^#state=.*&(code|error)=/
+
 const HOME = '/bet-row'
 const ADMIN_HOME = '/admin/tipp-years'
 
@@ -178,6 +182,14 @@ router.beforeEach(async to => {
   const authStore = useAuthStore()
 
   await authStore.ready()
+
+  if (KEYCLOAK_ANSWER.test(to.hash)) {
+    // Keycloak has read its answer by now and cleared it from the address bar.
+    // The router had read the address before that, and entering the route as it
+    // stands would write the login code back - into the bar, the history and
+    // every link somebody copies from there.
+    return { path: to.path, query: to.query, replace: true }
+  }
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     // Straight to Keycloak, with no page of our own in between. The one that
