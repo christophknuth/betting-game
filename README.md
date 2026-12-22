@@ -36,7 +36,8 @@ Machine-readable: [betting_game_api.yaml](betting_game_api.yaml) (OpenAPI 3.0.3,
   and it creates one **fee** (`Fee`) per participant.
 - **Draws** (`Draw`) produce winnings for the ticket as a whole; they are collected over the
   year and distributed **evenly across all participants** at the end of it. Somebody who
-  became inactive shares only in the draws they paid for.
+  became inactive shares only in the draws of the tickets they were on, and open fees are
+  taken off everybody's share.
 
 ## Architecture
 
@@ -110,7 +111,7 @@ A rejected unique key is a business rule saying no — not a database error.
 
 ## Endpoints
 
-31 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
+32 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
 
 ### Participant — read only
 
@@ -157,7 +158,8 @@ that subject, so no attribute has to be set in the realm by hand.
 | `GET` / `POST /admin/tipp-years/{id}/bet-periods` | B-14 bet periods |
 | `POST /admin/tipp-years/{id}/members` | B-11 add participants |
 | `POST /admin/tipp-years/{id}/tickets` | B-12 submit the ticket |
-| `POST /admin/tipp-years/{id}/payout` | B-13 record the yearly distribution |
+| `GET /admin/tipp-years/{id}/payout` | B-13 who gets what, who still owes something, which draws are missing |
+| `POST /admin/tipp-years/{id}/payout` | B-13 record the yearly distribution, after its last draw |
 | `PUT /admin/tipp-years/{id}/payout` | B-29 correct it, with a reason and where needed the draws whose winnings were wrong |
 
 ### Operations

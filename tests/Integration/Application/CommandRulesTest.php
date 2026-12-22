@@ -21,6 +21,7 @@ use BettingGame\Domain\Exception\InvalidArgumentException;
 use BettingGame\Domain\Model\Fee;
 use BettingGame\Domain\Model\Ticket;
 use BettingGame\Domain\ValueObject\DrawSchedule;
+use DateTimeImmutable;
 
 /**
  * The rejections the user stories call for - every one of these is a 409 or a
@@ -325,7 +326,10 @@ final class CommandRulesTest extends ApplicationTestCase
         $this->startTippYear($this->tippYearId);
         $this->closeTippYear($this->tippYearId);
 
-        $this->distributePayout()->handle(new DistributePayoutCommand($this->tippYearId, true));
+        $this->distributePayout()->handle(
+            new DistributePayoutCommand($this->tippYearId, true),
+            new DateTimeImmutable('2027-01-01')
+        );
 
         $this->expectException(BusinessRuleViolationException::class);
         $this->expectExceptionMessageMatches('/already been distributed/');

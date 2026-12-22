@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace BettingGame\Tests\Integration\Http;
 
+use BettingGame\Application\Command\DistributePayoutCommand;
+use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use BettingGame\Presentation\Http\JsonResponse;
 use BettingGame\Support\Row;
+use DateTimeImmutable;
 
 /**
  * B-13 and B-29: who gets what out of a year, and how a mistake in it is put
@@ -14,6 +17,11 @@ use BettingGame\Support\Row;
  * Three members, two tickets. Cara plays January and leaves; February carries
  * only Anna and Ben. January wins 90.00 and February 100.00 - figures that
  * divide without a remainder, so a wrong share is a wrong rule and not a cent.
+ * Every ticket costs each of them 9.60, and until a test says otherwise nobody
+ * has paid.
+ *
+ * The year is a past one on purpose: a year is only distributed after its last
+ * draw, and over HTTP there is no other clock than the real one.
  */
 final class PayoutTest extends HttpTestCase
 {
@@ -39,15 +47,15 @@ final class PayoutTest extends HttpTestCase
         ];
 
         $this->tippYearId = $this->accepted($this->post('/admin/tipp-years', [
-            'name' => 'Tippjahr 2026',
-            'startDate' => '2026-01-01',
-            'endDate' => '2026-12-31',
+            'name' => 'Tippjahr 2025',
+            'startDate' => '2025-01-01',
+            'endDate' => '2025-12-31',
             'ticketCostPerRow' => 1.20,
         ]));
         $periodId = $this->accepted($this->post("/admin/tipp-years/{$this->tippYearId}/bet-periods", [
-            'name' => '2026',
-            'startDate' => '2026-01-01',
-            'endDate' => '2026-12-31',
+            'name' => '2025',
+            'startDate' => '2025-01-01',
+            'endDate' => '2025-12-31',
         ]));
 
         foreach ($rows as $id => $numbers) {
@@ -64,19 +72,20 @@ final class PayoutTest extends HttpTestCase
 
         $this->setYearStatus('running');
 
-        $this->januaryTicket = $this->givenATicket('2026-01-01');
+        $this->januaryTicket = $this->givenATicket('2025-01-01');
         $this->accepted($this->put('/admin/participants/' . self::CARA . '/status', ['isActive' => false]));
-        $this->givenATicket('2026-02-01');
+        $this->givenATicket('2025-02-01');
 
-        $this->januaryDraw = $this->givenADraw('2026-01-07', 90.00);
-        $this->februaryDraw = $this->givenADraw('2026-02-04', 100.00);
+        $this->januaryDraw = $this->givenADraw('2025-01-08', 90.00);
+        $this->februaryDraw = $this->givenADraw('2025-02-05', 100.00);
+        $this->evaluateRemainingDraws($this->tippYearId);
     }
 
     // --- B-13: who shares in what ---
 
-    public function testSomebodyWhoLeftSharesOnlyInTheDrawsTheyPaidFor(): void
+    public function testSomebodyWhoLeftSharesOnlyInTheDrawsOfTheirTickets(): void
     {
-        $this->settleFee(self::CARA, ['paymentStatus' => 'paid']);
+        $this->settleEveryFee();
 
         $this->distribute();
 
@@ -84,39 +93,202 @@ final class PayoutTest extends HttpTestCase
         self::assertSame([self::ANNA => 80.0, self::BEN => 80.0, self::CARA => 30.0], $this->shares());
     }
 
-    public function testSomebodyWhoLeftWithoutPayingHasNoShare(): void
+    /** Active or not makes no difference here: two open fees, one open fee. */
+    public function testWhatSomebodyStillOwesIsTakenOffTheirShare(): void
     {
         $this->distribute();
 
-        self::assertSame([self::ANNA => 95.0, self::BEN => 95.0, self::CARA => 0.0], $this->shares());
+        self::assertSame([self::ANNA => 60.8, self::BEN => 60.8, self::CARA => 20.4], $this->shares());
     }
 
-    /** The syndicate let them play for nothing; it did not take the ticket back. */
-    public function testAWaivedFeeCountsAsPaid(): void
+    /** Owing something costs the amount owed, not the part in the draws. */
+    public function testPayingHalfOfItTakesOffTheOtherHalf(): void
+    {
+        $this->settleFee(self::ANNA, ['paymentStatus' => 'paid']);
+
+        $this->distribute();
+
+        self::assertSame([self::ANNA => 70.4, self::BEN => 60.8, self::CARA => 20.4], $this->shares());
+    }
+
+    /** The syndicate decided not to ask for it, so there is nothing left to take. */
+    public function testAWaivedFeeIsNotOwed(): void
     {
         $this->settleFee(self::CARA, ['paymentStatus' => 'waived', 'note' => 'Abschied']);
 
         $this->distribute();
 
-        self::assertSame([self::ANNA => 80.0, self::BEN => 80.0, self::CARA => 30.0], $this->shares());
+        self::assertSame(30.0, $this->shares()[self::CARA]);
     }
 
-    /** Whoever still plays shares in the whole year, their open fees notwithstanding. */
+    /** A distribution pays out. It does not send anybody a bill. */
+    public function testAShareNeverDropsBelowZero(): void
+    {
+        $this->accepted($this->put("/admin/draws/{$this->januaryDraw}/winnings", ['totalAmount' => 9.00]));
+
+        $this->distribute();
+
+        self::assertSame(0.0, $this->shares()[self::CARA], '3.00 won, 9.60 owed');
+        $cara = $this->shareSeenBy(self::CARA);
+        self::assertSame(3.0, $cara['grossAmount']);
+        self::assertSame(9.6, $cara['outstandingFees']);
+    }
+
+    /** Whoever still plays shares in the whole year, whatever they have paid. */
     public function testAnActiveMemberSharesInEveryDraw(): void
     {
         $this->accepted($this->put('/admin/participants/' . self::CARA . '/status', ['isActive' => true]));
+        $this->settleEveryFee();
 
         $this->distribute();
 
         self::assertSame([self::ANNA => 63.34, self::BEN => 63.33, self::CARA => 63.33], $this->shares());
     }
 
-    public function testTheInterimFigureFollowsTheSameRule(): void
+    public function testTheParticipantSeesWhatWasTakenOffAndWhy(): void
+    {
+        $before = $this->shareSeenBy(self::ANNA);
+        self::assertSame(60.8, $before['provisionalAmount']);
+        self::assertSame(80.0, $before['grossAmount']);
+        self::assertSame(19.2, $before['outstandingFees']);
+
+        $this->distribute();
+
+        $after = $this->shareSeenBy(self::ANNA);
+        self::assertSame(60.8, $after['amount'], 'the figure does not jump');
+        self::assertSame(80.0, $after['grossAmount']);
+        self::assertSame(19.2, $after['outstandingFees']);
+    }
+
+    // --- B-13: what the administrator sees before booking it ---
+
+    public function testTheOverviewNamesWhoStillOwesSomething(): void
     {
         $this->settleFee(self::CARA, ['paymentStatus' => 'paid']);
 
-        self::assertSame(30.0, $this->shareSeenBy(self::CARA)['provisionalAmount']);
-        self::assertSame(80.0, $this->shareSeenBy(self::ANNA)['provisionalAmount']);
+        $overview = $this->overview();
+
+        self::assertFalse($overview['distributed']);
+        self::assertTrue($overview['ready']);
+        self::assertSame([], $overview['missingDraws']);
+        self::assertSame(190.0, $overview['totalWinnings']);
+        self::assertSame(38.4, $overview['totalWithheld']);
+        self::assertSame(151.6, $overview['totalPayout']);
+        self::assertSame([
+            'participantId' => self::ANNA,
+            'displayName' => 'Participant 7',
+            'isActive' => true,
+            'grossAmount' => 80.0,
+            'outstandingFees' => 19.2,
+            'withheld' => 19.2,
+            'amount' => 60.8,
+        ], $overview['shares'][0]);
+        self::assertFalse($overview['shares'][2]['isActive']);
+        self::assertSame(0.0, $overview['shares'][2]['outstandingFees']);
+    }
+
+    /** Booked, it shows what was booked - a fee paid afterwards does not move it. */
+    public function testTheOverviewOfADistributedYearIsTheBookedOne(): void
+    {
+        $this->setYearStatus('closed');
+        $this->accepted($this->post(
+            "/admin/tipp-years/{$this->tippYearId}/payout",
+            ['confirm' => true, 'note' => 'Jahresabschluss 2025']
+        ));
+        $this->settleEveryFee();
+
+        $overview = $this->overview();
+
+        self::assertTrue($overview['distributed']);
+        self::assertSame('Jahresabschluss 2025', $overview['note']);
+        self::assertSame('kassenwart', $overview['bookedBy']);
+        self::assertSame(48.0, $overview['totalWithheld']);
+        self::assertSame(60.8, $overview['shares'][0]['amount']);
+    }
+
+    public function testOnlyAnAdministratorSeesTheOverview(): void
+    {
+        self::assertSame(403, $this->send(
+            'GET',
+            "/admin/tipp-years/{$this->tippYearId}/payout",
+            $this->token(self::ANNA)
+        )->statusCode());
+    }
+
+    // --- B-13: not before every draw is in ---
+
+    public function testAYearIsNotDistributedWhileADrawItPlayedIsMissing(): void
+    {
+        // Four more weeks on Saturdays, and none of their draws recorded
+        $this->accepted($this->post("/admin/tipp-years/{$this->tippYearId}/tickets", [
+            'periodStart' => '2025-03-01',
+            'durationWeeks' => 4,
+            'drawDays' => 'saturday',
+        ]));
+        $this->setYearStatus('closed');
+
+        $response = $this->post("/admin/tipp-years/{$this->tippYearId}/payout", ['confirm' => true]);
+
+        self::assertSame(409, $response->statusCode());
+        self::assertSame(
+            'There are 4 draws without recorded winnings, the first on 2025-03-01',
+            $response->data()['message']
+        );
+        self::assertSame(
+            ['2025-03-01', '2025-03-08', '2025-03-15', '2025-03-22'],
+            $this->overview()['missingDraws']
+        );
+        self::assertFalse($this->overview()['ready']);
+    }
+
+    /** Recorded is not enough - what the ticket won in it is still unknown. */
+    public function testADrawWithoutWinningsCountsAsMissing(): void
+    {
+        $this->accepted($this->post("/admin/tipp-years/{$this->tippYearId}/tickets", [
+            'periodStart' => '2025-03-01',
+            'durationWeeks' => 1,
+            'drawDays' => 'saturday',
+        ]));
+        $this->accepted($this->post('/admin/draws', [
+            'tippYearId' => $this->tippYearId,
+            'drawDate' => '2025-03-01',
+            'numbers' => [3, 12, 19, 40, 41, 42],
+            'superzahl' => 4,
+        ]));
+        $this->setYearStatus('closed');
+
+        self::assertSame(
+            409,
+            $this->post("/admin/tipp-years/{$this->tippYearId}/payout", ['confirm' => true])->statusCode()
+        );
+    }
+
+    /** Nothing to wait for: no ticket played after February. */
+    public function testDrawsNoTicketPlayedInDoNotHoldItUp(): void
+    {
+        self::assertSame([], $this->overview()['missingDraws']);
+        $this->distribute();
+        self::assertCount(3, $this->shares());
+    }
+
+    /**
+     * All of them evaluated, and the year is still going: closed early, it
+     * waits for the last draw day it covers - Wednesday, 31 December.
+     */
+    public function testAYearIsNotDistributedBeforeItsLastDraw(): void
+    {
+        $this->setYearStatus('closed');
+        $command = new DistributePayoutCommand($this->tippYearId, true);
+
+        try {
+            $this->distributePayout()->handle($command, new DateTimeImmutable('2025-12-30'));
+            self::fail('Distributed before the last draw');
+        } catch (BusinessRuleViolationException $e) {
+            self::assertStringContainsString('2025-12-31', $e->getMessage());
+        }
+
+        $this->distributePayout()->handle($command, new DateTimeImmutable('2025-12-31'));
+        self::assertCount(3, $this->shares());
     }
 
     // --- B-13: once booked, it stands ---
@@ -173,6 +345,7 @@ final class PayoutTest extends HttpTestCase
 
     public function testACorrectionChangesTheWinningsAndEveryShareWithThem(): void
     {
+        $this->settleEveryFee();
         $this->distribute();
 
         $this->accepted($this->correct([
@@ -180,7 +353,7 @@ final class PayoutTest extends HttpTestCase
             'draws' => [['drawId' => $this->februaryDraw, 'totalAmount' => 120.00]],
         ]));
 
-        self::assertSame([self::ANNA => 105.0, self::BEN => 105.0, self::CARA => 0.0], $this->shares());
+        self::assertSame([self::ANNA => 90.0, self::BEN => 90.0, self::CARA => 30.0], $this->shares());
         self::assertSame(210.0, $this->draws->totalWinnings($this->tippYearId));
         self::assertSame(210.0, $this->shareSeenBy(self::ANNA)['totalWinnings']);
         self::assertSame('distributed', $this->tippYears->find($this->tippYearId)?->status()->value());
@@ -205,11 +378,11 @@ final class PayoutTest extends HttpTestCase
         self::assertSame([$this->februaryDraw], $correction['draw_ids']);
         self::assertEquals(190, $correction['previous_total_winnings']);
         self::assertEquals(210, $correction['total_winnings']);
-        self::assertEquals([
-            ['participant_id' => self::ANNA, 'amount' => 95],
-            ['participant_id' => self::BEN, 'amount' => 95],
-            ['participant_id' => self::CARA, 'amount' => 0],
-        ], $correction['previous_shares']);
+        self::assertIsArray($correction['previous_shares']);
+        self::assertEquals(
+            ['participant_id' => self::ANNA, 'gross_amount' => 80, 'outstanding_fees' => 19.2, 'amount' => 60.8],
+            $correction['previous_shares'][0]
+        );
     }
 
     /** Nothing was read wrongly here - somebody paid after the fact. */
@@ -220,28 +393,24 @@ final class PayoutTest extends HttpTestCase
 
         $this->accepted($this->correct(['reason' => 'Cara hat nachgezahlt']));
 
-        self::assertSame([self::ANNA => 80.0, self::BEN => 80.0, self::CARA => 30.0], $this->shares());
+        self::assertSame([self::ANNA => 60.8, self::BEN => 60.8, self::CARA => 30.0], $this->shares());
     }
 
-    public function testADrawThatWasForgottenCanBeAdded(): void
+    public function testTheWinningsOfACorrectionCanBeGivenPerClass(): void
     {
+        $this->settleEveryFee();
         $this->distribute();
-        $forgotten = $this->accepted($this->post('/admin/draws', [
-            'tippYearId' => $this->tippYearId,
-            'drawDate' => '2026-02-07',
-            'numbers' => [3, 12, 19, 40, 41, 42],
-            'superzahl' => 4,
-        ]));
 
+        // Anna's row has three of them, class 8 - and hers is the only one
         $this->accepted($this->correct([
-            'reason' => 'Ziehung vergessen',
+            'reason' => 'Quote statt Summe',
             'draws' => [[
-                'drawId' => $forgotten,
+                'drawId' => $this->februaryDraw,
                 'winningClasses' => [['winningClass' => 8, 'amountPerRow' => 20.00]],
             ]],
         ]));
 
-        self::assertSame([self::ANNA => 105.0, self::BEN => 105.0, self::CARA => 0.0], $this->shares());
+        self::assertSame([self::ANNA => 40.0, self::BEN => 40.0, self::CARA => 30.0], $this->shares());
     }
 
     public function testARebuildReachesTheCorrectedShares(): void
@@ -256,7 +425,8 @@ final class PayoutTest extends HttpTestCase
 
         $this->projections()->rebuild('tipp_year_read_model');
 
-        self::assertSame([self::ANNA => 60.0, self::BEN => 60.0, self::CARA => 10.0], $this->shares());
+        // 60.00, 60.00 and 10.00, less the 19.20 two of them still owe
+        self::assertSame([self::ANNA => 40.8, self::BEN => 40.8, self::CARA => 10.0], $this->shares());
         self::assertSame($before, $this->payoutRows());
     }
 
@@ -291,14 +461,14 @@ final class PayoutTest extends HttpTestCase
         $this->distribute();
         $before = $this->shares();
         $otherYear = $this->accepted($this->post('/admin/tipp-years', [
-            'name' => 'Tippjahr 2027',
-            'startDate' => '2027-01-01',
-            'endDate' => '2027-12-31',
+            'name' => 'Tippjahr 2024',
+            'startDate' => '2024-01-01',
+            'endDate' => '2024-12-31',
             'ticketCostPerRow' => 1.20,
         ]));
         $foreign = $this->accepted($this->post('/admin/draws', [
             'tippYearId' => $otherYear,
-            'drawDate' => '2027-01-06',
+            'drawDate' => '2024-01-03',
             'numbers' => [3, 12, 19, 40, 41, 42],
             'superzahl' => 4,
         ]));
@@ -403,7 +573,30 @@ final class PayoutTest extends HttpTestCase
         $this->accepted($this->post("/admin/tipp-years/{$this->tippYearId}/payout", ['confirm' => true]));
     }
 
-    /** @param array<string, mixed> $payment */
+    /** @return array<string, mixed> */
+    private function overview(): array
+    {
+        $response = $this->send('GET', "/admin/tipp-years/{$this->tippYearId}/payout", $this->admin);
+        self::assertSame(200, $response->statusCode(), json_encode($response->data(), JSON_THROW_ON_ERROR));
+
+        return $response->data();
+    }
+
+    private function settleEveryFee(): void
+    {
+        foreach ($this->db->fetchAll("SELECT fee_id FROM fee WHERE payment_status = 'open'") as $fee) {
+            $this->accepted($this->put(
+                '/admin/fees/' . Row::int($fee, 'fee_id') . '/payment',
+                ['paymentStatus' => 'paid']
+            ));
+        }
+    }
+
+    /**
+     * The January fee, the one all three of them have.
+     *
+     * @param array<string, mixed> $payment
+     */
     private function settleFee(int $participantId, array $payment): void
     {
         $fee = $this->fees->findByParticipantAndTicket($participantId, $this->januaryTicket);

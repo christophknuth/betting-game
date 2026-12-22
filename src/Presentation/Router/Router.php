@@ -194,6 +194,11 @@ final class Router
                 'role' => 'admin',
                 'command' => true,
             ]);
+            $r->addRoute('GET', '/admin/tipp-years/{tippYearId:\d+}/payout', [
+                'controller' => 'AdminTippYearController',
+                'method' => 'payout',
+                'role' => 'admin',
+            ]);
             $r->addRoute('POST', '/admin/tipp-years/{tippYearId:\d+}/payout', [
                 'controller' => 'AdminTippYearController',
                 'method' => 'distributePayout',

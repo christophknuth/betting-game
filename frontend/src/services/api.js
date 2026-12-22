@@ -237,6 +237,11 @@ export default {
       return client.post(`/admin/tipp-years/${tippYearId}/tickets`, data, command(idempotencyKey))
     },
 
+    /** B-13: who gets what, and what still stands in the way - booked or not. */
+    getPayout(tippYearId) {
+      return client.get(`/admin/tipp-years/${tippYearId}/payout`)
+    },
+
     distributePayout(tippYearId, data, idempotencyKey) {
       return client.post(`/admin/tipp-years/${tippYearId}/payout`, data, command(idempotencyKey))
     },

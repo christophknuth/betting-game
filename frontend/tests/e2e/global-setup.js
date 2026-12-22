@@ -18,7 +18,7 @@ const FIXTURE_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), '.f
  */
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
-async function token(username, password) {
+export async function token(username, password) {
   const response = await axios.post(
     `${KEYCLOAK_URL}/realms/${REALM}/protocol/openid-connect/token`,
     new URLSearchParams({
@@ -77,7 +77,7 @@ function ensureParticipants() {
   }
 }
 
-function command(adminToken) {
+export function command(adminToken) {
   const client = axios.create({
     baseURL: API_URL,
     headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' }
@@ -113,6 +113,22 @@ async function nextFreeYear(adminToken) {
     .reduce((max, year) => Math.max(max, year), 0)
 
   return Math.max(latest + 1, 2026)
+}
+
+/**
+ * The calendar year before the earliest existing one, 2025 at the latest.
+ *
+ * For what only works once a year is over - it is distributed after its last
+ * draw. nextFreeYear() goes the other way, into years still to come.
+ */
+export async function previousFreeYear(adminToken) {
+  const { data } = await axios.get(`${API_URL}/admin/tipp-years`, {
+    headers: { Authorization: `Bearer ${adminToken}` }
+  })
+
+  return (data.tippYears ?? [])
+    .map(year => new Date(year.startDate).getFullYear())
+    .reduce((min, year) => Math.min(min, year), 2026) - 1
 }
 
 /**
@@ -160,7 +176,7 @@ function firstWednesdayOf(calendarYear) {
  * running tipp year at a time, and leaving this one running would make a
  * second suite run fail with 409 before it even starts.
  */
-async function seedTippYear(api, calendarYear) {
+export async function seedTippYear(api, calendarYear) {
   const suffix = Date.now()
 
   const year = await api('POST', '/admin/tipp-years', {

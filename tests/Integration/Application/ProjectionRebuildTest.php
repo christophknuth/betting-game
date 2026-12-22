@@ -19,6 +19,7 @@ use BettingGame\Domain\Model\Participant;
 use BettingGame\Domain\ValueObject\DisplayName;
 use BettingGame\Domain\ValueObject\DrawSchedule;
 use BettingGame\Support\Row;
+use DateTimeImmutable;
 
 /**
  * OPS-04: that a rebuilt read model is the read model.
@@ -148,8 +149,12 @@ final class ProjectionRebuildTest extends ApplicationTestCase
             new RecordFeePaymentCommand($fees[1]->id(), Fee::WAIVED, null, null, 'hardship', 'admin')
         );
 
+        $this->evaluateRemainingDraws($tippYearId);
         $this->closeTippYear($tippYearId);
-        $this->distributePayout()->handle(new DistributePayoutCommand($tippYearId, true, null, 'admin'));
+        $this->distributePayout()->handle(
+            new DistributePayoutCommand($tippYearId, true, 'Year-end 2026', 'admin'),
+            new DateTimeImmutable('2027-01-01')
+        );
 
         // B-29: the payout rows are written a second time, and a draw's with them
         $this->correctPayout()->handle(new CorrectPayoutCommand(

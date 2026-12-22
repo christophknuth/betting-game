@@ -4,7 +4,7 @@ How the application is built, and why. The domain is in
 [USER_STORIES.md](USER_STORIES.md), the working guide in [AGENTS.md](AGENTS.md).
 
 State: expansion stage base, fully implemented — 28 domain stories, 4 operations stories,
-31 routes.
+32 routes.
 
 ---
 
@@ -190,8 +190,9 @@ first share. Dividing in floating point and rounding per share creates or destro
 €100.00 across three gives three times €33.33 and one cent disappears. This affects the
 yearly distribution (B-13) and the split of a ticket's winnings across the rows (B-09).
 
-`PayoutShares` decides who gets what out of a year (B-13) and has three callers that must not
-disagree: booking the distribution, correcting it (B-29) and the interim figure in B-04.
+`PayoutShares` decides who gets what out of a year (B-13) and has four callers that must not
+disagree: booking the distribution, correcting it (B-29), the administrator's overview and the
+interim figure in B-04.
 
 `WinningsDistribution` lives in the **domain service**, because two callers need the same
 calculation: the command handler when recording the winnings, and the `DrawProjector` on a

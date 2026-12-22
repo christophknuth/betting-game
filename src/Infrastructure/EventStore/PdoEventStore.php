@@ -388,6 +388,8 @@ final class PdoEventStore implements EventStoreInterface
                 Row::float($eventData, 'share_per_participant'),
                 self::objectList($eventData, 'shares'),
                 Row::nullableString($eventData, 'booked_by'),
+                // Typed in from the start, but only recorded since B-29
+                Row::nullableString($eventData, 'note'),
                 $domainEventId,
                 $occurredAt,
                 $causationId,

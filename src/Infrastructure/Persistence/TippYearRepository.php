@@ -11,6 +11,7 @@ use BettingGame\Domain\Event\PayoutDistributed;
 use BettingGame\Domain\Model\TippYear;
 use BettingGame\Domain\Repository\TippYearRepositoryInterface;
 use BettingGame\Domain\ValueObject\DateRange;
+use BettingGame\Domain\ValueObject\PayoutShares;
 use BettingGame\Domain\ValueObject\ProcessingFees;
 use BettingGame\Domain\ValueObject\TippYearStatus;
 use DateTimeImmutable;
@@ -22,6 +23,9 @@ use BettingGame\Infrastructure\Projection\TippYearProjector;
  * Membership and the annual distribution are not separate aggregates - they are
  * decisions recorded against the year (`MemberAdded`, `PayoutDistributed`), so
  * their tables are projections of this stream and are written here.
+ *
+ * @phpstan-import-type Share from PayoutShares
+ * @phpstan-import-type Member from PayoutShares
  */
 final class TippYearRepository extends EventSourcedRepository implements TippYearRepositoryInterface
 {
@@ -194,7 +198,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
         return $this->db->fetchOne(
             '
             SELECT
-                s.payout_share_id, s.amount, s.payment_status, s.paid_at,
+                s.payout_share_id, s.gross_amount, s.outstanding_fees, s.amount, s.payment_status, s.paid_at,
                 p.total_winnings, p.participant_count, p.share_per_participant, p.distributed_at
             FROM payout_share s
             JOIN payout p ON p.payout_id = s.payout_id
@@ -210,12 +214,12 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
         return $this->db->fetchOne('SELECT * FROM payout WHERE tipp_year_id = ?', [$tippYearId]);
     }
 
-    /** @return list<array{participant_id: int, amount: float}> */
+    /** @return list<Share> */
     public function payoutSharesOf(int $tippYearId): array
     {
         $rows = $this->db->fetchAll(
             '
-            SELECT s.participant_id, s.amount
+            SELECT s.participant_id, s.gross_amount, s.outstanding_fees, s.amount
             FROM payout_share s
             JOIN payout p ON p.payout_id = s.payout_id
             WHERE p.tipp_year_id = ?
@@ -227,35 +231,44 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
         return array_map(
             static fn (array $row): array => [
                 'participant_id' => Row::int($row, 'participant_id'),
+                'gross_amount' => Row::float($row, 'gross_amount'),
+                'outstanding_fees' => Row::float($row, 'outstanding_fees'),
                 'amount' => Row::float($row, 'amount'),
             ],
             $rows
         );
     }
 
-    /** @return list<array{participantId: int, active: bool, settledTicketIds: list<int>}> */
+    /** @return list<Member> */
     public function payoutMembers(int $tippYearId): array
     {
-        $settled = [];
+        // A ticket charges a fee to everybody on it, so the fees say who was
+        $ticketIds = [];
         $fees = $this->db->fetchAll(
-            "
+            '
             SELECT f.participant_id, f.ticket_id
             FROM fee f
             JOIN ticket t ON t.ticket_id = f.ticket_id
-            WHERE t.tipp_year_id = ? AND f.payment_status <> 'open'
+            WHERE t.tipp_year_id = ?
             ORDER BY f.ticket_id
-            ",
+            ',
             [$tippYearId]
         );
         foreach ($fees as $fee) {
-            $settled[Row::int($fee, 'participant_id')][] = Row::int($fee, 'ticket_id');
+            $ticketIds[Row::int($fee, 'participant_id')][] = Row::int($fee, 'ticket_id');
         }
 
         // Always in this order: the first one carries the rounding difference,
         // and that must not wander from one member to another.
         $members = $this->db->fetchAll(
             "
-            SELECT m.participant_id, p.status = 'active' AS is_active
+            SELECT m.participant_id, p.status = 'active' AS is_active,
+                (SELECT COALESCE(SUM(f.amount), 0)
+                   FROM fee f
+                   JOIN ticket t ON t.ticket_id = f.ticket_id
+                  WHERE t.tipp_year_id = m.tipp_year_id
+                    AND f.participant_id = m.participant_id
+                    AND f.payment_status = 'open') AS outstanding_fees
             FROM membership m
             JOIN participant p ON p.participant_id = m.participant_id
             WHERE m.tipp_year_id = ? AND m.status = 'active'
@@ -268,7 +281,8 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
             static fn (array $row): array => [
                 'participantId' => Row::int($row, 'participant_id'),
                 'active' => Row::bool($row, 'is_active'),
-                'settledTicketIds' => $settled[Row::int($row, 'participant_id')] ?? [],
+                'ticketIds' => $ticketIds[Row::int($row, 'participant_id')] ?? [],
+                'outstandingFees' => Row::float($row, 'outstanding_fees'),
             ],
             $members
         );
@@ -346,7 +360,8 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
 
     /**
      * An upsert, because a correction (B-29) writes the same rows again. When
-     * the money was first distributed stays as it was.
+     * the money was first distributed, and the note it was booked with, stay as
+     * they were.
      */
     private function projectPayout(PayoutDistributed|PayoutCorrected $event): void
     {
@@ -357,8 +372,8 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
             '
             INSERT INTO payout (
                 tipp_year_id, total_winnings, participant_count,
-                share_per_participant, distributed_at, booked_by
-            ) VALUES (?, ?, ?, ?, ?, ?)
+                share_per_participant, distributed_at, booked_by, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
                 total_winnings = VALUES(total_winnings),
                 participant_count = VALUES(participant_count),
@@ -372,6 +387,7 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
                 Row::float($payload, 'share_per_participant'),
                 $event->occurredAt()->format('Y-m-d H:i:s'),
                 Row::nullableString($payload, 'booked_by'),
+                Row::nullableString($payload, 'note'),
             ]
         );
 
@@ -396,11 +412,21 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
             /** @var array<string, mixed> $share */
             $this->db->execute(
                 "
-                INSERT INTO payout_share (payout_id, participant_id, amount, payment_status)
-                VALUES (?, ?, ?, 'open')
-                ON DUPLICATE KEY UPDATE amount = VALUES(amount)
+                INSERT INTO payout_share (
+                    payout_id, participant_id, gross_amount, outstanding_fees, amount, payment_status
+                ) VALUES (?, ?, ?, ?, ?, 'open')
+                ON DUPLICATE KEY UPDATE
+                    gross_amount = VALUES(gross_amount),
+                    outstanding_fees = VALUES(outstanding_fees),
+                    amount = VALUES(amount)
                 ",
-                [$payoutId, Row::int($share, 'participant_id'), Row::float($share, 'amount')]
+                [
+                    $payoutId,
+                    Row::int($share, 'participant_id'),
+                    Row::nullableFloat($share, 'gross_amount') ?? Row::float($share, 'amount'),
+                    Row::nullableFloat($share, 'outstanding_fees') ?? 0.0,
+                    Row::float($share, 'amount'),
+                ]
             );
         }
     }

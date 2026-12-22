@@ -1110,6 +1110,34 @@ paths:
           $ref: '#/components/responses/ServiceUnavailableError'
 
   /admin/tipp-years/{tippYearId}/payout:
+    get:
+      tags:
+        - Admin - Tipp Year
+      summary: The yearly distribution, before and after it is recorded (B-13)
+      description: |
+        Who gets what, who gets less because fees are still open, and which draws are
+        missing. A preview until the distribution is recorded; from then on exactly what
+        was booked, whatever has been paid since.
+      operationId: getPayout
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TippYearIdPath'
+      responses:
+        '200':
+          description: The distribution
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayoutReadModel'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
     post:
       tags:
         - Admin - Tipp Year
@@ -1118,11 +1146,15 @@ paths:
         Records the yearly distribution (CQRS command).
 
         Sums all ticket winnings of the tipp year and splits them evenly across the
-        participants - regardless of how many periods anyone paid for. A participant who is
-        inactive shares only in the draws of the tickets whose fee is paid or waived. The
-        rounding difference goes onto the first share.
+        participants - regardless of how many periods anyone played. A participant who is
+        inactive shares only in the draws of the tickets they were on. The rounding
+        difference goes onto the first share.
 
-        `409` for as long as the tipp year is not `closed`, or was already distributed -
+        Fees of the year that are still open are taken off the share, down to zero.
+
+        `409` until the last draw of the tipp year is over and the winnings of every draw
+        its tickets played in are recorded; `GET` lists the ones that are missing. `409`
+        as well for as long as the tipp year is not `closed`, or was already distributed -
         also where its status was set back since. A distribution is corrected with `PUT`.
       operationId: distributePayout
       security:
@@ -1606,7 +1638,20 @@ components:
           type: number
           format: decimal
           nullable: true
-          description: Interim total before the distribution, purely informational
+          description: |
+            What `amount` would be if it were distributed now, purely informational
+        grossAmount:
+          type: number
+          format: decimal
+          nullable: true
+          description: Share of the winnings before open fees are taken off
+        outstandingFees:
+          type: number
+          format: decimal
+          nullable: true
+          description: |
+            Fees of the year that are still open. They make the difference between
+            `grossAmount` and `amount`, which does not go below zero
         paymentStatus:
           type: string
           enum: [open, paid]
@@ -1615,6 +1660,72 @@ components:
           type: string
           format: date-time
           nullable: true
+
+    PayoutReadModel:
+      type: object
+      properties:
+        tippYearId:
+          type: integer
+        distributed:
+          type: boolean
+        distributedAt:
+          type: string
+          format: date-time
+          nullable: true
+        bookedBy:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        ready:
+          type: boolean
+          description: Whether the draws allow a distribution. The year has to be `closed` as well
+        lastDrawDay:
+          type: string
+          format: date
+          nullable: true
+        lastDrawIsOver:
+          type: boolean
+        missingDraws:
+          type: array
+          description: Days a ticket played on and whose winnings are not recorded
+          items:
+            type: string
+            format: date
+        totalWinnings:
+          type: number
+          format: decimal
+        totalWithheld:
+          type: number
+          format: decimal
+        totalPayout:
+          type: number
+          format: decimal
+        shares:
+          type: array
+          items:
+            type: object
+            properties:
+              participantId:
+                type: integer
+              displayName:
+                type: string
+              isActive:
+                type: boolean
+              grossAmount:
+                type: number
+                format: decimal
+              outstandingFees:
+                type: number
+                format: decimal
+              withheld:
+                type: number
+                format: decimal
+                description: What was taken off - the open fees, but never more than the share
+              amount:
+                type: number
+                format: decimal
 
     DrawReadModel:
       type: object

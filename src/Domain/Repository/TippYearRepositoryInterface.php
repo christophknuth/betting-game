@@ -6,11 +6,15 @@ namespace BettingGame\Domain\Repository;
 
 use BettingGame\Domain\Model\TippYear;
 use BettingGame\Domain\ValueObject\DateRange;
+use BettingGame\Domain\ValueObject\PayoutShares;
 use DateTimeImmutable;
 
 /**
  * The tipp year aggregate plus the read models its own stream feeds:
  * memberships and the annual distribution.
+ *
+ * @phpstan-import-type Share from PayoutShares
+ * @phpstan-import-type Member from PayoutShares
  */
 interface TippYearRepositoryInterface
 {
@@ -70,16 +74,16 @@ interface TippYearRepositoryInterface
     /**
      * B-29: every share of the booked distribution, in the members' order.
      *
-     * @return list<array{participant_id: int, amount: float}>
+     * @return list<Share>
      */
     public function payoutSharesOf(int $tippYearId): array;
 
     /**
      * B-13: what PayoutShares has to know about each member - whether they
-     * still play, and for which tickets of the year their fee is settled, paid
-     * or waived.
+     * still play, which tickets of the year they were on, and what they still
+     * owe for them. A waived fee is not owed.
      *
-     * @return list<array{participantId: int, active: bool, settledTicketIds: list<int>}>
+     * @return list<Member>
      */
     public function payoutMembers(int $tippYearId): array;
 }

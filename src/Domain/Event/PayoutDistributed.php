@@ -18,6 +18,7 @@ final class PayoutDistributed extends DomainEvent
         private float $sharePerParticipant,
         private array $shares,
         private ?string $bookedBy = null,
+        private ?string $note = null,
         ?string $eventId = null,
         ?DateTimeImmutable $occurredAt = null,
         ?string $causationId = null,
@@ -51,6 +52,7 @@ final class PayoutDistributed extends DomainEvent
             'share_per_participant' => $this->sharePerParticipant,
             'shares' => $this->shares,
             'booked_by' => $this->bookedBy,
+            'note' => $this->note,
         ];
     }
 }

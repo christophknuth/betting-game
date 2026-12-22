@@ -25,7 +25,8 @@ PHP 8.4, no framework, onion architecture with event sourcing and CQRS.
   price list sets by the ticket's length. It creates one **fee** (`Fee`) per participant.
 - **Draws** (`Draw`) produce winnings for the ticket as a whole; they are collected over the
   year and distributed **evenly across all participants** at the end of it. Somebody who
-  became inactive shares only in the draws they paid for (`PayoutShares`).
+  became inactive shares only in the draws of the tickets they were on, and open fees are
+  taken off everybody's share (`PayoutShares`).
 
 **Expansion stage: base, plus E1-01.** Participants only read, the administrator writes
 everything — with one exception: **self-registration** (`POST /registrations`) creates a

@@ -224,6 +224,16 @@ final class TippYearTest extends TestCase
         $year->distribute(100.0, 1, 100.0, [['participant_id' => 1, 'amount' => 100.0]]);
     }
 
+    public function testTheLastDrawIsTheLastWednesdayOrSaturdayOfTheYear(): void
+    {
+        // 31 December 2026 is a Thursday, so the last draw is the day before
+        $year = TippYear::create(1, 'J', new DateTimeImmutable('2026-01-01'), new DateTimeImmutable('2026-12-31'), 1.2);
+
+        self::assertSame('2026-12-30', $year->lastDrawDay()?->format('Y-m-d'));
+        self::assertFalse($year->lastDrawIsOver(new DateTimeImmutable('2026-12-29 23:59')));
+        self::assertTrue($year->lastDrawIsOver(new DateTimeImmutable('2026-12-30 08:00')));
+    }
+
     public function testDistributingNeedsAtLeastOneParticipant(): void
     {
         $year = $this->closedYear();

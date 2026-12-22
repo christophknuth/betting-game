@@ -5,7 +5,8 @@
         <h1>Mein Gewinnanteil</h1>
         <p class="subtitle">
           Die Jahresgewinne werden am Jahresende gleichmäßig auf alle Teilnehmer verteilt. Wer
-          vorher ausgeschieden ist, erhält einen Anteil an den Ziehungen, die er bezahlt hat.
+          vorher ausgeschieden ist, hat Anteil an den Ziehungen der Scheine, auf denen er stand.
+          Offene Gebühren werden abgezogen.
         </p>
       </div>
     </div>
@@ -86,12 +87,18 @@
           {{ formatAmount(distributed ? query.data.amount : query.data.provisionalAmount) }}
         </p>
 
+        <ShareDeduction
+          :gross-amount="query.data.grossAmount"
+          :outstanding-fees="query.data.outstandingFees"
+          :amount="distributed ? query.data.amount : query.data.provisionalAmount"
+        />
+
         <p
           v-if="!distributed"
           class="state note"
         >
           Solange die Ausschüttung nicht gebucht ist, ist das nur ein Zwischenstand — er
-          ändert sich mit jeder weiteren Ziehung.
+          ändert sich mit jeder weiteren Ziehung und jeder bezahlten Gebühr.
         </p>
       </div>
     </template>
@@ -101,6 +108,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import ParticipantScope from '@/components/ParticipantScope.vue'
+import ShareDeduction from '@/components/ShareDeduction.vue'
 import TippYearPicker from '@/components/TippYearPicker.vue'
 import api from '@/services/api'
 import { useQuery } from '@/composables/useCommand'

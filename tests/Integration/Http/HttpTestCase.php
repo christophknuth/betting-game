@@ -99,7 +99,8 @@ abstract class HttpTestCase extends ApplicationTestCase
                 $this->correctPayout(),
                 $this->changeTippYearStatusHandler(),
                 $this->getTippYears(),
-                $this->getBetPeriods()
+                $this->getBetPeriods(),
+                $this->getPayout()
             ),
             'BettingGame\Presentation\Controller\CommandStatusController' => new CommandStatusController(
                 new GetCommandStatusHandler($this->commandLog, $this->eventStore)

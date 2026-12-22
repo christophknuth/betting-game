@@ -16,6 +16,7 @@ use BettingGame\Application\Command\SubmitTicketCommand;
 use BettingGame\Domain\Model\Fee;
 use BettingGame\Domain\ValueObject\DrawSchedule;
 use BettingGame\Support\Row;
+use DateTimeImmutable;
 
 /**
  * One tipp year from creation to distribution, in the order an administrator
@@ -132,10 +133,12 @@ final class CommandFlowTest extends ApplicationTestCase
         self::assertSame(9.60, $this->fees->openTotalOf(8));
 
         // B-13: the annual distribution
+        $this->evaluateRemainingDraws($tippYearId);
         $this->closeTippYear($tippYearId);
 
         $this->distributePayout()->handle(
-            new DistributePayoutCommand($tippYearId, true, null, 'admin')
+            new DistributePayoutCommand($tippYearId, true, null, 'admin'),
+            new DateTimeImmutable('2027-01-01')
         );
 
         $payout = $this->tippYears->findPayout($tippYearId);
@@ -143,18 +146,20 @@ final class CommandFlowTest extends ApplicationTestCase
         self::assertSame(123.45, Row::float($payout, 'total_winnings'));
         self::assertSame(2, Row::int($payout, 'participant_count'));
 
-        // Evenly, regardless of who paid their fee or whose row won
+        // Evenly, regardless of whose row won - and Ben's open fee comes off
+        // his share, not out of what he has a share in
         $anna = $this->tippYears->payoutShareOf($tippYearId, 7);
         $ben = $this->tippYears->payoutShareOf($tippYearId, 8);
         self::assertNotNull($anna);
         self::assertNotNull($ben);
         self::assertSame(61.73, Row::float($anna, 'amount'), 'the odd cent goes to the first share');
-        self::assertSame(61.72, Row::float($ben, 'amount'));
+        self::assertSame(61.72, Row::float($ben, 'gross_amount'));
+        self::assertSame(52.12, Row::float($ben, 'amount'), 'less the 9.60 he owes');
 
         // Summed in cents: adding the two floats gives 123.44999999999999
         self::assertSame(
             12345,
-            (int) round(Row::float($anna, 'amount') * 100) + (int) round(Row::float($ben, 'amount') * 100),
+            (int) round(Row::float($anna, 'gross_amount') * 100) + (int) round(Row::float($ben, 'gross_amount') * 100),
             'the shares add back up to the winnings exactly'
         );
     }
