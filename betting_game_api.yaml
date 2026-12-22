@@ -312,6 +312,10 @@ paths:
       description: |
         The participant's proportional yearly winnings. As long as the distribution has not
         been recorded, `amount: null` is returned along with the interim total so far.
+
+        `403` for a tipp year the participant never played, whether it exists or not. An
+        ended membership still opens its year. Without `tippYearId` it is the year today
+        lies in, and `404` where the participant does not play that.
       operationId: getPayoutShare
       security:
         - bearerAuth: []
@@ -332,6 +336,8 @@ paths:
           $ref: '#/components/responses/UnauthorizedError'
         '403':
           $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
 

@@ -187,6 +187,7 @@ final class GermanMessages
 
         // --- Nothing of that name -------------------------------------------
         'No such tipp year' => 'Dieses Tippjahr gibt es nicht',
+        'No membership in the current tipp year' => 'Keine Teilnahme am laufenden Tippjahr',
         'Tipp year %d does not exist' => 'Das Tippjahr %d gibt es nicht',
         'Bet period %d does not exist' => 'Die Tippperiode %d gibt es nicht',
         'Participant %d does not exist' => 'Den Teilnehmer %d gibt es nicht',
@@ -202,6 +203,8 @@ final class GermanMessages
         'You may only access your own data' => 'Zugriff besteht nur auf die eigenen Daten',
         'Only members of this tipp year may see its draws'
             => 'Die Ziehungen eines Tippjahres sehen nur dessen Teilnehmer',
+        'Only members of this tipp year may see their share of it'
+            => 'Den Gewinnanteil eines Tippjahres sehen nur dessen Teilnehmer',
         'Admin access required' => 'Dafür sind Administratorrechte nötig',
         'Insufficient permissions' => 'Dafür fehlt die Berechtigung',
         'No participant is associated with this token'

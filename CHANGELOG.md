@@ -6,6 +6,17 @@ what was changed when, and why.
 
 ---
 
+## A payout share is for those who played the year (2026-12-22)
+
+`GET /participants/{id}/payout-share` checked whose share was asked for and not which year. An
+account that had merely registered could read what the syndicate had won in any of its years, and
+how many play. It is `403` now for a year one never played, existing or not, as it already was for
+the draws; both ask `TippYearRepository::hasPlayed()`. Without a year in the request, somebody who
+does not play the current one is told so with a `404`, which the page shows as an answer rather
+than as a failure.
+
+---
+
 ## "There are none yet" only where there are none (2026-12-22)
 
 The wizard for a new tipp year reported a list of participants that had failed to load as "there

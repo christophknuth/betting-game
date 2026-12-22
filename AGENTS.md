@@ -122,7 +122,7 @@ controllers.
 | `'public' => true` | No authentication. **Only** `/health` |
 | `'role' => 'admin'` | The kernel enforces the admin role before the controller |
 | `'command' => true` | Runs under the command log and the idempotency key |
-| (nothing) | Authenticated; the ownership check is the controller's job, through `Authorization::requireSelf()` — or, where the path names no participant, a check of its own (`TippYearController`: members of that year only) |
+| (nothing) | Authenticated; the ownership check is the controller's job, through `Authorization::requireSelf()` — or, where the path names no participant, a check of its own. A tipp year's results are for those who played it: `TippYearRepository::hasPlayed()`, asked by the draws and by the payout share |
 
 A route is **authenticated by default**. A forgotten flag does not accidentally make it
 public. Constrain path parameters with `{id:\d+}` so that a mistyped URL gives a 404 instead
@@ -364,11 +364,11 @@ class belongs to. No comments that restate the signature.
 | Suite | Scope | Prerequisite |
 |---|---|---|
 | `tests/Unit` | 27 files, 297 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
-| `tests/Integration` | 30 files, 354 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Integration` | 31 files, 362 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-651 test methods in total — **PHPUnit reports 685 tests**, because a data provider counts
+659 test methods in total — **PHPUnit reports 693 tests**, because a data provider counts
 each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 685 from the run
+`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 693 from the run
 itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
 are not counted as files here.
 

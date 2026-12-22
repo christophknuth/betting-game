@@ -60,6 +60,15 @@ interface TippYearRepositoryInterface
     public function isMember(int $tippYearId, int $participantId): bool;
 
     /**
+     * Whether this year's results are the participant's to see.
+     *
+     * Any membership counts, an ended one included: whoever played a year may
+     * still look up how it went. It is the same list B-02 shows them, which is
+     * where the interface takes the years from.
+     */
+    public function hasPlayed(int $tippYearId, int $participantId): bool;
+
+    /**
      * B-02: the participant's memberships, newest year first.
      *
      * @return list<array<string, mixed>>

@@ -195,6 +195,14 @@ final class TippYearRepository extends EventSourcedRepository implements TippYea
         return $row !== null && Row::int($row, 'cnt') > 0;
     }
 
+    public function hasPlayed(int $tippYearId, int $participantId): bool
+    {
+        return $this->db->fetchOne(
+            'SELECT 1 FROM membership WHERE tipp_year_id = ? AND participant_id = ?',
+            [$tippYearId, $participantId]
+        ) !== null;
+    }
+
     /** @return list<array<string, mixed>> */
     public function membershipsOf(int $participantId): array
     {
