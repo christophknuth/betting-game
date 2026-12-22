@@ -6,6 +6,14 @@ what was changed when, and why.
 
 ---
 
+## "There are none yet" only where there are none (2026-12-22)
+
+The wizard for a new tipp year reported a list of participants that had failed to load as "there
+are no participants yet", and did so while it was still loading as well. It says what happened
+now and offers to load the list again, without losing the year that has just been created.
+
+---
+
 ## The turn of the year makes itself (2026-12-22)
 
 B-19 and B-20, the last two stories of the base version. An administrator settles which planned
