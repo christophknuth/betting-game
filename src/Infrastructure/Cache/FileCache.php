@@ -35,31 +35,68 @@ final class FileCache implements CacheInterface
     {
         $this->validateKey($key);
 
-        $filename = $this->getFilename($key);
+        $entry = $this->read($this->getFilename($key));
 
-        if (!file_exists($filename)) {
-            return $default;
-        }
+        return $entry === null ? $default : $entry['value'];
+    }
 
-        $content = file_get_contents($filename);
+    /**
+     * The entry in a cache file, or null where there is none that counts.
+     *
+     * Another request may remove the file at any moment, so its absence is an
+     * answer here and not a warning: asking first whether it exists only makes
+     * the gap smaller.
+     *
+     * @return array{expires_at: int|null, value: mixed}|null
+     */
+    private function read(string $filename): ?array
+    {
+        $content = @file_get_contents($filename);
+
         if ($content === false) {
-            return $default;
+            return null;
         }
 
         $data = $this->decodeEntry($content);
 
-        if ($data === null) {
-            unlink($filename);
-            return $default;
+        if ($data === null || ($data['expires_at'] !== null && $data['expires_at'] < time())) {
+            $this->remove($filename);
+
+            return null;
         }
 
-        // Check expiration
-        if ($data['expires_at'] !== null && $data['expires_at'] < time()) {
-            unlink($filename);
-            return $default;
+        return $data;
+    }
+
+    /**
+     * Writes beside the entry and moves it into place, which happens at once.
+     *
+     * Written in place, the file is empty for a moment - and a request reading it
+     * just then took it for damaged and deleted it.
+     */
+    private function write(string $filename, string $content): bool
+    {
+        $temporary = $filename . '.' . bin2hex(random_bytes(6)) . '.tmp';
+
+        if (file_put_contents($temporary, $content) !== strlen($content) || !rename($temporary, $filename)) {
+            $this->remove($temporary);
+
+            return false;
         }
 
-        return $data['value'];
+        return true;
+    }
+
+    /** True once the file is gone, no matter which request removed it. */
+    private function remove(string $filename): bool
+    {
+        if (@unlink($filename)) {
+            return true;
+        }
+
+        clearstatcache(true, $filename);
+
+        return !file_exists($filename);
     }
 
     /**
@@ -104,8 +141,7 @@ final class FileCache implements CacheInterface
             'created_at' => time(),
         ];
 
-        $filename = $this->getFilename($key);
-        return file_put_contents($filename, serialize($data), LOCK_EX) !== false;
+        return $this->write($this->getFilename($key), serialize($data));
     }
 
     /**
@@ -115,13 +151,7 @@ final class FileCache implements CacheInterface
     {
         $this->validateKey($key);
 
-        $filename = $this->getFilename($key);
-
-        if (!file_exists($filename)) {
-            return true;
-        }
-
-        return unlink($filename);
+        return $this->remove($this->getFilename($key));
     }
 
     /**
@@ -136,9 +166,7 @@ final class FileCache implements CacheInterface
         }
 
         foreach ($files as $file) {
-            if (is_file($file)) {
-                unlink($file);
-            }
+            $this->remove($file);
         }
 
         return true;
@@ -198,31 +226,7 @@ final class FileCache implements CacheInterface
     {
         $this->validateKey($key);
 
-        $filename = $this->getFilename($key);
-
-        if (!file_exists($filename)) {
-            return false;
-        }
-
-        $content = file_get_contents($filename);
-        if ($content === false) {
-            return false;
-        }
-
-        $data = $this->decodeEntry($content);
-
-        if ($data === null) {
-            unlink($filename);
-            return false;
-        }
-
-        // Check expiration
-        if ($data['expires_at'] !== null && $data['expires_at'] < time()) {
-            unlink($filename);
-            return false;
-        }
-
-        return true;
+        return $this->read($this->getFilename($key)) !== null;
     }
 
     /**
