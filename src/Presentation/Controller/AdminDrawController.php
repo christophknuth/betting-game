@@ -39,7 +39,7 @@ final class AdminDrawController
         return JsonResponse::accepted(
             $this->recordDraw->handle(new RecordDrawCommand(
                 Input::int($body, 'tippYearId'),
-                Input::string($body, 'drawDate'),
+                Input::date($body, 'drawDate'),
                 Input::intList($body, 'numbers'),
                 Input::int($body, 'superzahl')
             ))->toArray()
@@ -62,7 +62,7 @@ final class AdminDrawController
         return JsonResponse::accepted(
             $this->correctDraw->handle(new CorrectDrawCommand(
                 Input::pathInt($params, 'drawId'),
-                Input::string($body, 'drawDate'),
+                Input::date($body, 'drawDate'),
                 Input::intList($body, 'numbers'),
                 Input::int($body, 'superzahl')
             ))->toArray()

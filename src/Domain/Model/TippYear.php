@@ -178,10 +178,24 @@ final class TippYear
         $this->changeStatusTo(new TippYearStatus(TippYearStatus::CLOSED));
     }
 
-    public function addMember(int $participantId): void
+    /**
+     * @param DateTimeImmutable|null $joinedAt when they joined, now if nothing
+     *     is said. Before the year starts is normal - that is when most do
+     */
+    public function addMember(int $participantId, ?DateTimeImmutable $joinedAt = null): void
     {
         if ($this->status->isDistributed()) {
             throw new BusinessRuleViolationException('Cannot add members to a distributed tipp year');
+        }
+
+        // Only what somebody states is checked. Adding a member today to a year
+        // that is over is a correction, and today is not a claim about it.
+        if ($joinedAt !== null && $joinedAt->setTime(0, 0) > $this->endDate) {
+            throw new BusinessRuleViolationException(sprintf(
+                'Nobody joins on %s, the tipp year ends on %s',
+                $joinedAt->format('Y-m-d'),
+                $this->endDate->format('Y-m-d')
+            ));
         }
 
         $this->version++;
@@ -189,7 +203,7 @@ final class TippYear
         $this->recordEvent(new MemberAdded(
             (string) $this->id,
             $participantId,
-            (new DateTimeImmutable())->format('c')
+            ($joinedAt ?? new DateTimeImmutable())->format('c')
         ));
     }
 

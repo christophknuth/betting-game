@@ -756,6 +756,56 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
 
+  /admin/draws/{drawId}:
+    put:
+      tags:
+        - Admin - Draws
+      summary: Correct a draw (B-28)
+      description: |
+        Puts date, numbers and bonus number of a draw right (CQRS command). All three are
+        required: a correction states what is right, not what changed.
+
+        The rows of the ticket playing on the corrected date are evaluated again.
+
+        `409` once the winnings of the draw are recorded, when nothing would change, when
+        the date already has a draw, lies outside the tipp year or is neither a Wednesday
+        nor a Saturday.
+      operationId: correctDraw
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: drawId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectDrawCommand'
+      responses:
+        '202':
+          description: Correction accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
   /admin/draws/{drawId}/winnings:
     put:
       tags:
@@ -1453,6 +1503,9 @@ components:
       description: |
         A key issued by the client that makes a command repeatable. A retry with the same
         key returns the original CommandResponse, without writing a second event.
+
+        A key stands for one request of one account: method, path and body included. With
+        anything else it is refused with `409`, because that is not a retry.
       schema:
         type: string
         format: uuid
@@ -1952,9 +2005,16 @@ components:
               occurredAt:
                 type: string
                 format: date-time
+              issuedBy:
+                type: string
+                nullable: true
+                description: |
+                  Username of whoever issued the command. `null` for events from before it
+                  was recorded
               causationId:
                 type: string
                 nullable: true
+                description: The `commandId` of the command that caused this event
               correlationId:
                 type: string
                 nullable: true
@@ -2311,6 +2371,23 @@ components:
           description: Must be true - a distribution can be corrected, not taken back
         note:
           type: string
+
+    CorrectDrawCommand:
+      type: object
+      required:
+        - drawDate
+        - numbers
+        - superzahl
+      properties:
+        drawDate:
+          type: string
+          format: date
+        numbers:
+          $ref: '#/components/schemas/LottoNumbers'
+        superzahl:
+          type: integer
+          minimum: 0
+          maximum: 9
 
     CorrectPayoutCommand:
       type: object

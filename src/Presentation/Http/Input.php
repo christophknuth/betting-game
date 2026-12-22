@@ -86,6 +86,58 @@ final class Input
     }
 
     /**
+     * A calendar day, `YYYY-MM-DD`.
+     *
+     * Checked here because nothing further in does. The handlers hand the text
+     * to `DateTimeImmutable`, which throws on nonsense - a 500 for a typo - and
+     * on other nonsense does not: 30 February quietly becomes 2 March, and
+     * "tomorrow" is a date as well.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @throws InvalidInputException
+     */
+    public static function date(array $data, string $key): string
+    {
+        $value = self::string($data, $key);
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1 || !self::isCalendarDay($value)) {
+            throw new InvalidInputException("$key must be a date in the form YYYY-MM-DD");
+        }
+
+        return $value;
+    }
+
+    /**
+     * A day, or a day with a time - ISO 8601, with or without seconds and zone.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @throws InvalidInputException
+     */
+    public static function optionalDateTime(array $data, string $key): ?string
+    {
+        $value = self::optionalString($data, $key);
+
+        if ($value === null) {
+            return null;
+        }
+
+        $time = '([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?';
+
+        if (preg_match("/^\\d{4}-\\d{2}-\\d{2}([T ]$time)?$/", $value) !== 1 || !self::isCalendarDay($value)) {
+            throw new InvalidInputException("$key must be a date, or a date with a time");
+        }
+
+        return $value;
+    }
+
+    private static function isCalendarDay(string $value): bool
+    {
+        return checkdate((int) substr($value, 5, 2), (int) substr($value, 8, 2), (int) substr($value, 0, 4));
+    }
+
+    /**
      * @param array<string, mixed> $data
      *
      * @throws InvalidInputException

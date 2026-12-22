@@ -45,7 +45,7 @@ final class AdminFeeController
             $this->recordPayment->handle(new RecordFeePaymentCommand(
                 Input::pathInt($params, 'feeId'),
                 Input::string($body, 'paymentStatus'),
-                Input::optionalString($body, 'paidAt'),
+                Input::optionalDateTime($body, 'paidAt'),
                 Input::optionalString($body, 'paymentMethod'),
                 Input::optionalString($body, 'note'),
                 // From the token, so the audit trail names the actual admin

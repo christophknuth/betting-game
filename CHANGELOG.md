@@ -6,6 +6,33 @@ what was changed when, and why.
 
 ---
 
+## What a request says is taken at its word, or refused (2026-12-22)
+
+The smaller findings of the review. In each of them the API accepted something and did not do it.
+
+**An idempotency key belongs to one request of one account.** It was honoured for whatever came
+with it: a registration sent with a key that had submitted a ticket was answered `202` with the
+ticket, and nobody was registered. The log keeps a hash of account, method, path and body, and
+answers `409` to a key that comes with anything else (migration `0006`).
+
+**Every event names the command behind it and who issued it.** `causation_id` had a column, a
+constructor parameter and a place in the audit trail, and was never filled. The Kernel announces
+the command in a `CommandContext`, the event store reads it there.
+
+**`joinedAt` is recorded** instead of replaced by the current time, and refused after the end of
+the tipp year.
+
+**The Superzahl cannot contradict the Losnummer** whose last digit it is. Left out, it is filled
+in. Only for a Losnummer proper, seven digits — the field takes any reference.
+
+**A date has to be one.** Trying `joinedAt` out turned this up: an unreadable date was a `500`,
+and 30 February was accepted and stored as 2 March, for tipp years, periods, tickets and draws
+alike. `Input::date()` answers `400` to both.
+
+The API description was missing `PUT /admin/draws/{drawId}` (B-28).
+
+---
+
 ## A distribution waits for the last draw, and takes off what is owed (2026-12-22)
 
 **Not before every draw is in.** A year could be distributed with draws still open, or in the

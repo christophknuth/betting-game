@@ -517,6 +517,60 @@ final class ApiTest extends HttpTestCase
         self::assertSame(404, $response->statusCode());
     }
 
+    // --- B-11: when somebody joined ---
+
+    public function testTheDayAMemberJoinedIsTheOneThatWasStated(): void
+    {
+        $admin = $this->token(1, ['admin']);
+        $tippYearId = $this->givenATippYear($admin);
+        $this->givenParticipant(7, 'Anna');
+
+        self::assertSame(202, $this->send('POST', "/admin/tipp-years/$tippYearId/members", $admin, [
+            'participantId' => 7,
+            'joinedAt' => '2026-05-01',
+        ])->statusCode());
+
+        $memberships = $this->send('GET', '/participants/7/memberships', $this->token(7))->data()['memberships'];
+        self::assertStringStartsWith('2026-05-01', $memberships[0]['joinedAt']);
+    }
+
+    public function testNobodyJoinsAYearAfterItsEnd(): void
+    {
+        $admin = $this->token(1, ['admin']);
+        $tippYearId = $this->givenATippYear($admin);
+        $this->givenParticipant(7, 'Anna');
+
+        self::assertSame(409, $this->send('POST', "/admin/tipp-years/$tippYearId/members", $admin, [
+            'participantId' => 7,
+            'joinedAt' => '2027-01-01',
+        ])->statusCode());
+    }
+
+    /** A date nobody can read is the caller's mistake and not a fault of ours. */
+    public function testAnUnreadableDateIs400(): void
+    {
+        $admin = $this->token(1, ['admin']);
+        $tippYearId = $this->givenATippYear($admin);
+        $this->givenParticipant(7, 'Anna');
+
+        self::assertSame(400, $this->send('POST', "/admin/tipp-years/$tippYearId/members", $admin, [
+            'participantId' => 7,
+            'joinedAt' => 'irgendwann',
+        ])->statusCode(), 'joinedAt');
+        self::assertSame(400, $this->send('POST', '/admin/draws', $admin, [
+            'tippYearId' => $tippYearId,
+            'drawDate' => 'morgen vielleicht',
+            'numbers' => [1, 2, 3, 4, 5, 6],
+            'superzahl' => 7,
+        ])->statusCode(), 'drawDate');
+        self::assertSame(400, $this->send('POST', '/admin/tipp-years', $admin, [
+            'name' => 'Tippjahr 2027',
+            'startDate' => '2027-02-30',
+            'endDate' => '2027-12-31',
+            'ticketCostPerRow' => 1.20,
+        ])->statusCode(), 'a day that does not exist');
+    }
+
     public function testAMalformedBodyIs400(): void
     {
         $response = $this->send('POST', '/admin/draws', $this->token(1, ['admin']), [

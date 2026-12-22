@@ -26,6 +26,20 @@ final class Superzahl
         }
     }
 
+    /**
+     * The Superzahl a Losnummer carries: its last digit.
+     *
+     * Only for a reference that is a Losnummer - seven digits, with or without
+     * the spaces it is printed with. The field takes any reference, and the
+     * last digit of `LOT-2026-01` says nothing about a Superzahl.
+     */
+    public static function fromLosnummer(string $reference): ?self
+    {
+        $digits = preg_replace('/\s+/', '', $reference) ?? '';
+
+        return preg_match('/^\d{7}$/', $digits) === 1 ? new self((int) substr($digits, -1)) : null;
+    }
+
     public function value(): int
     {
         return $this->value;

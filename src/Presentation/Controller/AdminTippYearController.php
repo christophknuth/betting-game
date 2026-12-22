@@ -89,8 +89,8 @@ final class AdminTippYearController
         return JsonResponse::accepted(
             $this->createTippYear->handle(new CreateTippYearCommand(
                 Input::string($body, 'name'),
-                Input::string($body, 'startDate'),
-                Input::string($body, 'endDate'),
+                Input::date($body, 'startDate'),
+                Input::date($body, 'endDate'),
                 Input::float($body, 'ticketCostPerRow'),
                 // Optional: a syndicate that is not charged a
                 // Bearbeitungsentgelt leaves both at zero.
@@ -123,8 +123,8 @@ final class AdminTippYearController
             $this->createBetPeriod->handle(new CreateBetPeriodCommand(
                 Input::pathInt($params, 'tippYearId'),
                 Input::string($body, 'name'),
-                Input::string($body, 'startDate'),
-                Input::string($body, 'endDate'),
+                Input::date($body, 'startDate'),
+                Input::date($body, 'endDate'),
                 Input::optionalInt($body, 'sequence')
             ))->toArray()
         );
@@ -143,7 +143,7 @@ final class AdminTippYearController
             $this->addMember->handle(new AddMemberCommand(
                 Input::pathInt($params, 'tippYearId'),
                 Input::int($body, 'participantId'),
-                Input::optionalString($body, 'joinedAt')
+                Input::optionalDateTime($body, 'joinedAt')
             ))->toArray()
         );
     }
@@ -160,7 +160,7 @@ final class AdminTippYearController
         return JsonResponse::accepted(
             $this->submitTicket->handle(new SubmitTicketCommand(
                 Input::pathInt($params, 'tippYearId'),
-                Input::string($body, 'periodStart'),
+                Input::date($body, 'periodStart'),
                 Input::int($body, 'durationWeeks'),
                 Input::string($body, 'drawDays'),
                 Input::optionalInt($body, 'superzahl'),

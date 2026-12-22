@@ -100,6 +100,7 @@ The period length is therefore a **configuration, not an assumption in code**. T
 - B-24: `draw.ticket` is the ticket whose period contains the draw date **and which was handed in for that draw day** — a Wednesday slip takes no part in a Saturday draw. Once winnings are recorded it is the ticket they were booked to. It appears as soon as that ticket exists — before B-24 it appeared only with the winnings. `totalAmount` is therefore `null` until they are recorded, which is not the same as `0.00`
 - B-05: `403` for anyone without a membership in that tipp year, the administrator excepted — an account alone does not make somebody part of the syndicate, and since B-24 the answer carries names. A year that does not exist answers an outsider the same way
 - B-24: every participant **of that tipp year** sees every row of the ticket, with the name of whoever plays it. That is a **deliberate widening** of what a participant sees: B-16 guards the per-participant endpoints, where the path carries a `participantId`, and this one carries none. The rows of one ticket are the syndicate's shared business — it is handed in as one slip and everyone pays a share of it — but if that is not wanted, this is the place to say so
+- B-26: it cannot contradict the Losnummer. Where the reference is one — seven digits — its last digit is the Superzahl: left out, it is filled in, and typed in differently it is `409`. Any other reference says nothing about it and is left alone
 - B-26: the ticket's Superzahl is **not** the drawn one and is shown as its own fact. It is the last digit of the Losnummer, it applies to every row of the slip, and it is what decides the classes "+ Superzahl". Where it is missing, no row can reach one of them — which the view says rather than leaving the reader to work out
 - B-26: the Losnummer is what makes the choice of ticket checkable. Ticket periods may overlap (only two *starts* on the same day are refused), so the API picks the one handed in last; naming it by the number on the slip is what lets a reader see which one that was
 
@@ -163,6 +164,7 @@ in this order.
 - B-18: **at most one tipp year is `running` at a time.** `409`, naming the year that blocks it. Enforced through the unique key `tipp_year.running_marker`, not through the check in the handler — that one only serves the error message and does not hold against concurrency
 - B-18: `400` on an unknown status, `409` on setting the status that is already set (an event that describes no change does not belong in the history), `404` on an unknown tipp year
 - B-14: periods have to lie within the tipp year and must not overlap each other. A single period spanning the whole year is allowed and yields "one row per year"
+- B-11: `joinedAt` says when somebody joined, today if it is left out. Before the year begins is normal, after it has ended is `409`
 - B-12: the ticket lies **entirely inside its tipp year**, `409` otherwise. A Laufzeit running into the next year was billed in full, while its January draws belonged to a year in which no ticket covered them — their winnings could be booked in neither
 - B-12: bundles the rows of all **active** participants with an active **Membership** whose **BetPeriod** contains the ticket's `period_start`; `total_cost = row_count × draw_count × ticket_cost_per_row + processing_fee`; creates one **Fee** per participant over an equal share of it
 - B-12: what is handed in is a day, a **Laufzeit** in weeks (1–52) and the draw days (`wednesday`, `saturday`, `both`). `period_end` and `draw_count` are **derived** — `period_start + duration_weeks × 7 − 1` days, and `duration_weeks` times one or two draws. 6 aus 49 is drawn on Wednesday and Saturday including holidays, so a week of the Spielauftrag holds exactly one draw per chosen day; a caller cannot send a draw count the ticket does not play
@@ -309,6 +311,17 @@ window in which two parallel retries both get through; exactly the double bookin
 exists to prevent. A retry returns the stored response with its original status code and the
 header `Idempotent-Replay: true`.
 
+A key stands for **one request of one account** — method, path and body included, kept as
+`request_hash`. With anything else it is refused with `409`. It used to be honoured for whatever
+came with it: a registration sent with a key that had submitted a ticket was answered `202` with
+the ticket, and nobody was registered.
+
+**Who did what (OPS-03).** Every event a command writes carries its `commandId` as
+`causation_id` and the name of whoever issued it, and `command_log.issued_by` holds the same
+name. The Kernel announces both in the `CommandContext`, and the event store reads them there. A
+caller that does not come over HTTP does the same — that is how B-20 will be told apart from an
+administrator. Events from before carry neither.
+
 The response's `commandId` is the primary key in `command_log` — the handler does create one
 of its own, but the kernel overwrites it with the logged one so that `GET /commands/{id}`
 actually finds it.
@@ -393,7 +406,7 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 581 test methods (283 unit, 298 integration), which PHPUnit reports as 615 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 607 test methods (290 unit, 317 integration), which PHPUnit reports as 641 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
 | [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 25 paths, 28 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
@@ -444,7 +457,7 @@ mainly the infrastructure that is usable for the base version, not the domain lo
 
 Handlers return a `CommandResult` respectively a `QueryResult`; commands answer with `202`,
 queries with `200`. The response's `commandId` is by now the primary key in `command_log`
-(OPS-01) — it is still not linked to `EventStore.causation_id`.
+(OPS-01) and the `causation_id` of every event the command wrote (OPS-03).
 
 **The base version can be played through completely over HTTP.** The two gaps that long
 prevented that are closed: the tipp year's lifecycle through B-18
@@ -549,8 +562,8 @@ one.
 
 ## Tests
 
-581 test methods (283 unit across 27 files, 298 integration across 28 files), which PHPUnit
-reports as 615 tests because a data provider counts each of its data sets. The integration
+607 test methods (290 unit across 27 files, 317 integration across 29 files), which PHPUnit
+reports as 641 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 

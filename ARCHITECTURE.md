@@ -103,6 +103,11 @@ Aggregates record their events through the trait
 [EventSourcedRepository](src/Infrastructure/Persistence/EventSourcedRepository.php), the
 shared `abstract` base of all repositories — one of the few inheritances in the project.
 
+What caused an event is written down with it. The Kernel announces the command and its issuer
+in the [CommandContext](src/Application/Command/CommandContext.php), and the event store takes
+`causation_id` and `issued_by` from there — handlers, aggregates and repositories in between
+have no use for either.
+
 ### Read path
 
 Query handlers read the projection tables directly. No events, no reconstruction, no joins
@@ -167,7 +172,7 @@ useful nonetheless — that is where a retry looks up what the first attempt pro
 
 ## 4. Class map
 
-194 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
+197 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
 The namespace root is historically `BettingGame\`, despite the lotto domain.
 
 ### Domain (`src/Domain/`)
