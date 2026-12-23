@@ -67,8 +67,8 @@ up on 2026-07-29.
 | [PSR.md](PSR.md) | ✅ Current. Mind the note before reading: implemented ≠ used |
 | [DOCKER.md](DOCKER.md) | ✅ Current, domain-neutral |
 | [.github/workflows/ci.yml](.github/workflows/ci.yml) | ✅ Current. Four jobs, see section 5 |
-| [CHANGELOG.md](CHANGELOG.md) | ✅ Current up to `dbe1b95` |
-| [FRONTEND.md](FRONTEND.md), [frontend/](frontend/) | ✅ Current. The Vue SPA has been moved onto the lotto endpoints (12 views, the view → endpoint table is in FRONTEND.md). Vitest + Playwright |
+| [CHANGELOG.md](CHANGELOG.md) | ✅ Current |
+| [FRONTEND.md](FRONTEND.md), [frontend/](frontend/) | ✅ Current. The Vue SPA has been moved onto the lotto endpoints (the view → endpoint table is in FRONTEND.md). Vitest + Playwright |
 | [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml), [database/schema-e2-sports.sql](database/schema-e2-sports.sql) | 📦 Deliberately kept for expansion stage E2, not implemented |
 
 `DEMO.md` described a `demo/` directory that disappeared with the change of course, and was
@@ -94,9 +94,9 @@ Domain         models (aggregates), value objects, events, repository interfaces
 Infrastructure implements the domain interfaces (PDO, event store, auth, cache)
 ```
 
-`src/Domain/` has **no** outward dependency — no PDO, no HTTP, no PSR beyond the language
-itself. Anyone writing a `use BettingGame\Infrastructure\…` in there has broken the
-architecture.
+`src/Domain/` has **no** outward dependency — no PDO, no HTTP, no PSR. The one library in
+there is `ramsey/uuid`, which `DomainEvent` uses for event ids. Anyone writing a
+`use BettingGame\Infrastructure\…` in there has broken the architecture.
 
 ### Request flow
 
@@ -143,7 +143,7 @@ of a 400 from the depths of the handler.
   (`POST /admin/projections/{name}/rebuild`).
   **Both paths have to produce the same rows.**
   [ProjectionRebuildTest](tests/Integration/Application/ProjectionRebuildTest.php) plays a
-  whole tipp year through, rebuilds from the event store and compares all 13 read-model
+  whole tipp year through, rebuilds from the event store and compares all read-model
   tables row by row. Whoever changes a projection changes both sides.
 - **Honest about asynchrony:** the API describes commands as asynchronous (`202`), the
   implementation writes synchronously. By the time the `202` arrives the command is already
@@ -173,19 +173,19 @@ A rejected unique key is a business rule saying no — not a database error.
 ## 4. Directory structure
 
 ```
-src/                              213 files, one class per file
+src/                              one class per file
 ├── Domain/                       THE CORE — no outward dependencies
 │   ├── Model/                    aggregates: TippYear, BetPeriod, BetRow, Ticket,
 │   │                             Draw, Fee, Participant + the RecordsEvents trait
 │   ├── ValueObject/              LottoNumbers, Superzahl, DateRange, EvenSplit, DrawSchedule,
 │   │                             WinningClass, TippYearStatus, ParticipantStatus, DisplayName, …
-│   ├── Event/                    DomainEvent + 19 concrete events
+│   ├── Event/                    DomainEvent + the concrete events
 │   ├── Repository/               repository interfaces + RecordedEvent
 │   ├── Service/                  WinningsDistribution (used by the handler AND the projector)
 │   └── Exception/                the exception hierarchy under DomainException
 ├── Application/
-│   ├── Command/                  18 commands + handlers, CommandResult, Transaction
-│   ├── Query/                    13 queries + handlers, QueryResult
+│   ├── Command/                  commands + handlers, CommandResult, Transaction
+│   ├── Query/                    queries + handlers, QueryResult
 │   └── Projection/               ProjectionManager, Projector, ProjectionStatus
 ├── Infrastructure/
 │   ├── Auth/                     TokenVerifier, JwkSet, KeycloakKeys, AuthMiddleware
@@ -194,10 +194,10 @@ src/                              213 files, one class per file
 │   ├── DI/                       Container (PHP-DI), PsrContainer (PSR-11)
 │   ├── EventStore/               PdoEventStore
 │   ├── Persistence/              Db + repositories, EventSourcedRepository as the base
-│   ├── Projection/               7 projectors, one per read model
+│   ├── Projection/               the projectors, one per read model
 │   └── Logging/                  LoggerFactory (Monolog, PSR-3)
 ├── Presentation/
-│   ├── Controller/               9 controllers
+│   ├── Controller/               the controllers
 │   ├── Http/                     Kernel, Request, JsonResponse, Input, Authorization,
 │   │                             ErrorMapper
 │   ├── Router/                   Router (FastRoute)
@@ -209,7 +209,7 @@ bin/turn-of-year                  B-20: ends an expired year, starts its success
 tests/Unit/                       without a database
 tests/Integration/                needs MariaDB, otherwise skips itself
 config/config.php                 all values from environment variables
-database/schema.sql               21 tables (13 read model + event sourcing + ops)
+database/schema.sql               all tables: read model, event sourcing, ops
 database/migrations/              the same schema, as steps for a database that has data
 docker/                           Dockerfile.php (FPM), Dockerfile.test (CLI+pcov), Caddyfile
 keycloak/realm-export.json        realm, demo users, roles, the participant_id claim
@@ -247,12 +247,17 @@ even when `src/` has changed since the last run.
 ```bash
 docker-compose -f docker-compose.test.yml up -d test-db
 docker-compose -f docker-compose.test.yml run --rm test                                  # phpunit --testdox
+docker-compose -f docker-compose.test.yml run --rm --no-deps test \
+  vendor/bin/phpunit --no-coverage --testsuite Unit                                      # seconds, no database
 docker-compose -f docker-compose.test.yml run --rm test vendor/bin/phpstan analyse
 docker-compose -f docker-compose.test.yml down -v
 ```
 
 Equivalently through `make test-db-start` / `test-docker` / `phpstan-docker` /
 `test-db-stop`.
+
+The unit suite takes seconds, the integration suite several minutes. Use the first while
+working and run both before calling a change done.
 
 ### Continuous integration
 
@@ -264,7 +269,7 @@ slowest one:
 |---|---|---|
 | `static` | PHPStan level 10, PSR-12 | nothing |
 | `php-tests` | PHPUnit including integration | MariaDB as a service (`betting_game_test`) |
-| `frontend-unit` | ESLint, Vitest | Node 18 |
+| `frontend-unit` | ESLint, Vitest | Node 24 |
 | `e2e` | Playwright | the **full** stack including the Keycloak realm import |
 
 **`--fail-on-skipped` is the most important switch in there.** Without a reachable database
@@ -353,9 +358,10 @@ class belongs to. No comments that restate the signature.
   `TranslatorTest` checks the mechanism, but nothing can check that a sentence somebody just
   wrote was added to the catalogue.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
-  (`type(scope): subject`, imperative, one line): `feat: verify the token signature`,
-  `fix(auth): wire the base version up over HTTP`. The usual types here: `feat`, `fix`,
-  `docs`, `refactor`, `test`, `chore`.
+  (`type(scope): subject`): `feat: verify the token signature`,
+  `fix(auth): wire the base version up over HTTP`. The subject is imperative and fits on one
+  line; a body below it says why, where the subject does not. The usual types here: `feat`,
+  `fix`, `docs`, `refactor`, `test`, `chore`.
 
 ---
 
@@ -363,14 +369,8 @@ class belongs to. No comments that restate the signature.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 294 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
-| `tests/Integration` | 34 files, 393 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
-
-687 test methods in total — **PHPUnit reports 721 tests**, because a data provider counts
-each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 721 from the run
-itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
-are not counted as files here.
+| `tests/Unit` | Domain logic, value objects, auth/JWT, HTTP helpers | none |
+| `tests/Integration` | Repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
 - Integration tests **skip themselves** when no database is reachable
   (`IntegrationTestCase::setUpBeforeClass()`). The suite therefore stays green without a DB —
@@ -520,8 +520,10 @@ tables, a route without the `command` flag, a controller method with
 - **A new tipp year is `planned` and accepts no ticket.** It first has to go to `running`
   through `PUT /admin/tipp-years/{id}/status` (B-18). If you are wondering why a walkthrough
   fails at B-12: that is the reason, not a bug in the handler.
-- **Creating a `Participant` still has no route.** Self-registration is E1-01; for a
-  walkthrough the participant has to be prepared.
+- **There are two ways to become a `Participant`, and they differ.** `POST /admin/participants`
+  (B-21) creates one that is `active` at once and linked to no account. `POST /registrations`
+  (E1-01) creates a `pending` one linked to the account that asked, for the administrator to
+  approve.
 - **For a tipp year every status transition is allowed, backwards ones included.** That is
   deliberate: a year closed too early has to be reopenable, and that correction belongs in
   the event history rather than in a manual `UPDATE`. The one rule that remains spans
