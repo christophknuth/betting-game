@@ -438,6 +438,8 @@ tables, a route without the `command` flag, a controller method with
 
 ## 9. Pitfalls
 
+### Who may see what
+
 - **Do not forget `Authorization::requireSelf()`.** Identity comes from the token, never
   from `{participantId}` in the path — otherwise the rule checks itself (B-16).
   Deliberately strict enough that an admin does not get through here either: the admin has
@@ -450,15 +452,40 @@ tables, a route without the `command` flag, a controller method with
   the JWKS endpoint. An application that additionally accepts HS256 can be attacked with the
   very key it publishes itself.
 - **An unreachable Keycloak → 503, not 401.** A key problem is not an invalid token.
-- **`ticket_row_match` appears in no event.** The projector recomputes the rows through the
-  domain service `WinningsDistribution` — the same one the handler uses. That is exactly why
-  it was extracted; do not duplicate the logic.
+
+### Tipp years and participants
+
+- **A new tipp year is `planned` and accepts no ticket.** It first has to go to `running`
+  through `PUT /admin/tipp-years/{id}/status` (B-18). If you are wondering why a walkthrough
+  fails at B-12: that is the reason, not a bug in the handler.
+- **For a tipp year every status transition is allowed, backwards ones included.** That is
+  deliberate: a year closed too early has to be reopenable, and that correction belongs in
+  the event history rather than in a manual `UPDATE`. The one rule that remains spans
+  aggregates and therefore does not live in the model: **at most one year is `running`.**
+  `ChangeTippYearStatusHandler` checks it for the error message, but the decision is made by
+  the unique key on `tipp_year.running_marker` — a generated column that is `NULL` outside
+  `running`, because equal `NULL`s do not collide in a unique key.
+- **There are two ways to become a `Participant`, and they differ.** `POST /admin/participants`
+  (B-21) creates one that is `active` at once and linked to no account. `POST /registrations`
+  (E1-01) creates a `pending` one linked to the account that asked, for the administrator to
+  approve.
+
+### Tickets and draws
+
 - **Which ticket plays in a draw is one rule with three readers** — the write path, the
   query behind B-05 and the `DrawProjector`. It lives in `TicketRepository`: `playsOn()`
   says which tickets take part (period *and* draw day), `COVERING_TICKET_ORDER` which of
   several wins. Never write the condition out again.
 - **...and `Ticket::plays()` says it a third time**, for a ticket whose correction is not saved
   yet (B-31). `TicketCorrectionTest` compares the two day by day; change one, change both.
+
+### Fees and the distribution
+
+- **Money is split with `EvenSplit`, never with `round($total / $n)`.** Since the
+  Bearbeitungsentgelt is charged once per ticket rather than per row, a ticket's total is
+  generally not a multiple of the row count — 33.40 across three is 11.1333… Rounding each
+  share separately under-bills by a cent on every ticket. `EvenSplit` divides in whole cents
+  and puts the remainder on the first share; B-09, B-12 and B-13 all use it.
 - **`payment_status` alone does not say what a fee still asks for.** A corrected ticket can make
   it dearer or cheaper after it was paid. `FeeBalance` works out open and credited, `Fee` keeps
   `paid_amount` — do not sum `amount` over the open fees.
@@ -470,12 +497,21 @@ tables, a route without the `command` flag, a controller method with
 - **`offset` is settled, and still outstanding for the shares.** `payoutMembers()` counts it
   like an open fee, because it came off the share for exactly that. Counting only `open` would
   have every correction pay the fee out again.
-- **Dates come in through `Input::date()`**, never through `Input::string()`. The handlers hand
-  the text to `DateTimeImmutable`, which throws on nonsense — a `500` for a typo — and turns 30
-  February into 2 March without a word.
-- **Required, not defaulted, where the container has to fill it in.** PHP-DI passes over an
-  optional constructor parameter. `PdoEventStore` would then have asked a `CommandContext` of its
-  own while the Kernel filled another, and every test with hand-made wiring would have been green.
+
+### Events, projections and rebuilds
+
+- **Adding a field to an event is a schema change to an immutable log.** Events already
+  written carry no such key, so the projector and `PdoEventStore`'s deserialiser have to read
+  it with `Row::nullableFloat(...) ?? 0.0`. Demanding it breaks the next rebuild, and a
+  rebuild is the worst moment to find out. Never insert a parameter *before* the
+  `$eventId`/`$occurredAt` tail either — the deserialiser passes those positionally, and
+  PHPStan is what catches it.
+- **A new repository has to name its projection.** `EventSourcedRepository` is abstract on
+  `projectionName()`, and the write path records that position as it commits. Return the
+  matching projector's `NAME` constant rather than a string, so the two cannot drift.
+- **`ticket_row_match` appears in no event.** The projector recomputes the rows through the
+  domain service `WinningsDistribution` — the same one the handler uses. That is exactly why
+  it was extracted; do not duplicate the logic.
 - **A rebuild reaches downwards.** Read models hang together through `ON DELETE CASCADE`
   (emptying `participant` empties `membership`, `bet_row`, `fee`). A rebuild rebuilds the
   dependent projections along with it.
@@ -486,12 +522,18 @@ tables, a route without the `command` flag, a controller method with
   `membership` events referring to them fail on the foreign key, which takes the whole
   rebuild down with them. On a database seeded that way, rebuild from
   `tipp_year_read_model` instead and leave the participants alone.
-- **The interface answers two questions; the log carries the rest.** Did it work, and if
-  not what can the reader do about it. Command ids, the rule a rejection tripped, HTTP
-  status codes and how something is computed belong in the container's output, which is
-  where the `Kernel` puts them. The test for a sentence on screen: does it change what the
-  reader *does*? Browser-side diagnostics go to the console — nothing in the SPA can reach
-  the container log without an endpoint that would have to work before login.
+- **A rebuild is not a command.** `POST /admin/projections/{name}/rebuild` is deliberately
+  *not* marked `'command' => true` — it changes no domain state and does not belong in the
+  command history.
+
+### Input, wiring and output
+
+- **Dates come in through `Input::date()`**, never through `Input::string()`. The handlers hand
+  the text to `DateTimeImmutable`, which throws on nonsense — a `500` for a typo — and turns 30
+  February into 2 March without a word.
+- **Required, not defaulted, where the container has to fill it in.** PHP-DI passes over an
+  optional constructor parameter. `PdoEventStore` would then have asked a `CommandContext` of its
+  own while the Kernel filled another, and every test with hand-made wiring would have been green.
 - **A container definition may not capture the outer scope.** `APP_ENV=production` makes
   PHP-DI compile the container, and it cannot compile a closure that imports a variable —
   the whole bootstrap dies with *"Cannot compile closures which import variables using the
@@ -500,37 +542,15 @@ tables, a route without the `command` flag, a controller method with
   from the container instead: `static function (PsrContainerInterface $c) { $settings =
   $c->get(Config::class); … }`. Nothing in the development stack notices, because
   compilation is off there.
-- **Money is split with `EvenSplit`, never with `round($total / $n)`.** Since the
-  Bearbeitungsentgelt is charged once per ticket rather than per row, a ticket's total is
-  generally not a multiple of the row count — 33.40 across three is 11.1333… Rounding each
-  share separately under-bills by a cent on every ticket. `EvenSplit` divides in whole cents
-  and puts the remainder on the first share; B-09, B-12 and B-13 all use it.
-- **Adding a field to an event is a schema change to an immutable log.** Events already
-  written carry no such key, so the projector and `PdoEventStore`'s deserialiser have to read
-  it with `Row::nullableFloat(...) ?? 0.0`. Demanding it breaks the next rebuild, and a
-  rebuild is the worst moment to find out. Never insert a parameter *before* the
-  `$eventId`/`$occurredAt` tail either — the deserialiser passes those positionally, and
-  PHPStan is what catches it.
-- **A new repository has to name its projection.** `EventSourcedRepository` is abstract on
-  `projectionName()`, and the write path records that position as it commits. Return the
-  matching projector's `NAME` constant rather than a string, so the two cannot drift.
-- **A rebuild is not a command.** `POST /admin/projections/{name}/rebuild` is deliberately
-  *not* marked `'command' => true` — it changes no domain state and does not belong in the
-  command history.
-- **A new tipp year is `planned` and accepts no ticket.** It first has to go to `running`
-  through `PUT /admin/tipp-years/{id}/status` (B-18). If you are wondering why a walkthrough
-  fails at B-12: that is the reason, not a bug in the handler.
-- **There are two ways to become a `Participant`, and they differ.** `POST /admin/participants`
-  (B-21) creates one that is `active` at once and linked to no account. `POST /registrations`
-  (E1-01) creates a `pending` one linked to the account that asked, for the administrator to
-  approve.
-- **For a tipp year every status transition is allowed, backwards ones included.** That is
-  deliberate: a year closed too early has to be reopenable, and that correction belongs in
-  the event history rather than in a manual `UPDATE`. The one rule that remains spans
-  aggregates and therefore does not live in the model: **at most one year is `running`.**
-  `ChangeTippYearStatusHandler` checks it for the error message, but the decision is made by
-  the unique key on `tipp_year.running_marker` — a generated column that is `NULL` outside
-  `running`, because equal `NULL`s do not collide in a unique key.
+- **The interface answers two questions; the log carries the rest.** Did it work, and if
+  not what can the reader do about it. Command ids, the rule a rejection tripped, HTTP
+  status codes and how something is computed belong in the container's output, which is
+  where the `Kernel` puts them. The test for a sentence on screen: does it change what the
+  reader *does*? Browser-side diagnostics go to the console — nothing in the SPA can reach
+  the container log without an endpoint that would have to work before login.
+
+### The running stack
+
 - **The `scheduler` container works on the development database too.** A running tipp year whose
   end lies in the past is `closed` within the hour (B-20). Whoever sets one up by hand to try
   something out has to expect that; `docker-compose stop scheduler` keeps it as it is.
@@ -571,7 +591,6 @@ tables, a route without the `command` flag, a controller method with
   (echo "SET FOREIGN_KEY_CHECKS=0;"; cat database/schema.sql) \
     | docker-compose exec -T db mariadb -uroot -psecret betting_game
   ```
-
 - **Do not touch:** `vendor/`, `coverage/`, `.phpunit.cache/`, `var/` — generated.
 
 ---
