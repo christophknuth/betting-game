@@ -111,7 +111,7 @@ A rejected unique key is a business rule saying no — not a database error.
 
 ## Endpoints
 
-33 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
+36 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
 
 ### Participant — read only
 

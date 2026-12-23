@@ -432,7 +432,7 @@ model.
 |---|---|
 | Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 687 test methods (294 unit, 393 integration), which PHPUnit reports as 721 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
-| [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 27 paths, 32 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
+| [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 30 paths, 35 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
 
 ---
