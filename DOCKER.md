@@ -160,6 +160,24 @@ database: the second waits, then finds nothing pending.
 Until it has run, the API answers `500` with "Die Datenbank ist nicht auf dem Stand der
 Anwendung", naming the column; that message is the reminder.
 
+Which tables a running database really has, only the instance itself can say:
+
+```bash
+docker-compose exec -T db mariadb -uroot -psecret -N \
+  -e "SELECT table_name FROM information_schema.tables WHERE table_schema='betting_game';"
+```
+
+**Reloading the whole schema discards all data.** It is for a database that has gone wrong,
+not for an upgrade. The volume can stay, because `schema.sql` starts with
+`DROP TABLE IF EXISTS` for every table. Their order fits the foreign keys of the current
+schema, so with the tables of another one still in the database a `DROP` can fail. The check
+is therefore switched off for the session:
+
+```bash
+(echo "SET FOREIGN_KEY_CHECKS=0;"; cat database/schema.sql) \
+  | docker-compose exec -T db mariadb -uroot -psecret betting_game
+```
+
 ## 🚀 Quick Start
 
 ### First Time Setup

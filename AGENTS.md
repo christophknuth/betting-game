@@ -554,43 +554,15 @@ tables, a route without the `command` flag, a controller method with
 - **The `scheduler` container works on the development database too.** A running tipp year whose
   end lies in the past is `closed` within the hour (B-20). Whoever sets one up by hand to try
   something out has to expect that; `docker-compose stop scheduler` keeps it as it is.
-- **Volumes survive every schema and realm change.** The same pitfall twice, hit twice on
-  2026-07-29:
-
-  | File | Is read | Volume |
-  |---|---|---|
-  | `database/schema.sql` | only with an **empty** data directory (`docker-entrypoint-initdb.d`) | `db_data` |
-  | `keycloak/realm-export.json` | only when the realm **does not exist yet** (`--import-realm`) | `keycloak_db_data` |
-
-  A change to either file has **no effect at all** after `restart`, `up -d` or `down`
-  without `-v`. The stack then keeps running with the state from back then, without an error
-  appearing anywhere — after the change of course the old sports-betting schema sat in the
-  database for months, and every lotto query ended in a `500`.
-  This can only be checked on the running instance:
-
-  ```bash
-  docker-compose exec -T db mariadb -uroot -psecret -N \
-    -e "SELECT table_name FROM information_schema.tables WHERE table_schema='betting_game';"
-  ```
-
-  **For a schema change the answer is `bin/migrate`**, not one of the two below: it brings
-  an existing database up to date without emptying it, and a version switch is where it
-  belongs (see [database/migrations/README.md](database/migrations/README.md)). The
-  container's entrypoint runs it at every start as well, so a rebuilt stack migrates itself;
-  by hand it is `make db-migrate` or `composer migrate`. Until it has run, every request that
-  touches the new column answers `500` — "Die Datenbank ist nicht auf dem Stand der
-  Anwendung", with the column named.
-
-  Reloading the whole schema **discards all data** and is for a database that has gone
-  wrong, not for an upgrade. It works without deleting the volume — `schema.sql` starts
-  with `DROP TABLE IF EXISTS` for every table. If a foreign schema is still in the database, the
-  order of the `DROP`s does not bite, because it is laid out for the *new* foreign-key
-  graph; in that case switch the check off for the session:
-
-  ```bash
-  (echo "SET FOREIGN_KEY_CHECKS=0;"; cat database/schema.sql) \
-    | docker-compose exec -T db mariadb -uroot -psecret betting_game
-  ```
+- **Volumes survive every schema and realm change.** `database/schema.sql` is read only into an
+  empty data directory, `keycloak/realm-export.json` only while the realm does not exist yet.
+  After `restart`, `up -d` or `down` without `-v`, a change to either has no effect, and the
+  stack starts without complaint. For the schema the answer is `bin/migrate`, which the
+  container's entrypoint also runs at every start
+  ([database/migrations/README.md](database/migrations/README.md)); for the realm it is a
+  re-import ([KEYCLOAK.md](KEYCLOAK.md#changes-to-the-export-only-take-effect-after-a-re-import)).
+  Never reload `schema.sql` for an upgrade: it **discards all data**. When that is the right
+  thing to do is in [DOCKER.md](DOCKER.md#schema-changes).
 - **Do not touch:** `vendor/`, `coverage/`, `.phpunit.cache/`, `var/` — generated.
 
 ---
