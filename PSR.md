@@ -194,8 +194,8 @@ if ($container->has(BetRowRepositoryInterface::class)) {
 
 Registered services: `PDO`, `LoggerInterface`, `CacheInterface`, `KeySource`,
 `TokenVerifier`, `KeycloakService`, `AuthMiddleware`, `Db`, `EventStoreInterface`, the
-nine domain repository interfaces, `ProjectionManager`, the 9 command and 10 query
-handlers, the 9 controllers, `Router`, `ErrorMapper` and `Kernel`.
+nine domain repository interfaces, `ProjectionManager`, the 19 command and 15 query
+handlers, the 12 controllers, `Router`, `ErrorMapper` and `Kernel`.
 
 The `Kernel` resolves controllers **at runtime through the container** – from the name in
 the routing table. That is why every controller is registered there individually; one that

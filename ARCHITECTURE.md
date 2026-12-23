@@ -3,8 +3,8 @@
 How the application is built, and why. The domain is in
 [USER_STORIES.md](USER_STORIES.md), the working guide in [AGENTS.md](AGENTS.md).
 
-State: expansion stage base, fully implemented — 29 domain stories, 4 operations stories,
-33 routes.
+State: expansion stage base, fully implemented — 31 domain stories, 4 operations stories,
+36 routes.
 
 ---
 
@@ -186,10 +186,10 @@ The namespace root is historically `BettingGame\`, despite the lotto domain.
 |---|---|
 | `Model/` | 7 aggregates — `TippYear`, `BetPeriod`, `BetRow`, `Ticket`, `Draw`, `Fee`, `Participant` — plus the trait `RecordsEvents` |
 | `ValueObject/` | `LottoNumbers`, `Superzahl`, `DateRange`, `EvenSplit`, `WinningClass`, `TippYearStatus`, `DisplayName` |
-| `Event/` | `DomainEvent` + 19 concrete events |
+| `Event/` | `DomainEvent` + 21 concrete events |
 | `Repository/` | 10 interfaces + `RecordedEvent` |
 | `Service/` | `WinningsDistribution` |
-| `Exception/` | 7 classes under `DomainException` |
+| `Exception/` | `DomainException` + 6 classes under it |
 
 **Value objects are immutable and validate in the constructor.** `LottoNumbers` takes
 exactly six distinct numbers from 1–49 and stores them ascending; `Superzahl` 0–9. An
@@ -289,7 +289,7 @@ the unique key would leave a `bet_row.assigned` event in the store that describe
 
 | Directory | Contents |
 |---|---|
-| `Controller/` | 9 controllers |
+| `Controller/` | 12 controllers |
 | `Http/` | `Kernel`, `Request`, `JsonResponse`, `Input`, `Authorization`, `ErrorMapper`, `InvalidInputException` |
 | `Router/` | `Router` (FastRoute) |
 
