@@ -147,6 +147,22 @@ export function statusLabel(status) {
   return STATUS_LABELS[status] ?? status ?? '–'
 }
 
+/**
+ * The ways a fee can be paid, as the API spells them and in the order the
+ * booking form offers them. One list for the form and for the participant's
+ * table, so that a way that can be booked can also be read.
+ */
+export const PAYMENT_METHODS = {
+  bank_transfer: 'Überweisung',
+  paypal: 'PayPal',
+  cash: 'bar',
+  other: 'sonstiges'
+}
+
+export function paymentMethodLabel(method) {
+  return PAYMENT_METHODS[method] ?? method ?? '–'
+}
+
 /** The lotto winning classes, as the API numbers them. */
 export const WINNING_CLASSES = {
   1: '6 Richtige + SZ',

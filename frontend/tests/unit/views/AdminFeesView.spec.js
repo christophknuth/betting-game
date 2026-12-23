@@ -45,6 +45,22 @@ describe('AdminFeesView', () => {
     expect(settled.find('button').exists()).toBe(false)
   })
 
+  it('offers the ways to pay by their German names and keeps the values of the API', async () => {
+    const view = mount(AdminFeesView)
+    await flushPromises()
+    await view.find('tbody button').trigger('click')
+
+    const options = view.findAll('#method option').map(option => [option.element.value, option.text()])
+
+    expect(options).toEqual([
+      ['', '–'],
+      ['bank_transfer', 'Überweisung'],
+      ['paypal', 'PayPal'],
+      ['cash', 'bar'],
+      ['other', 'sonstiges']
+    ])
+  })
+
   it('can be filtered for them', async () => {
     const view = mount(AdminFeesView)
     await flushPromises()
