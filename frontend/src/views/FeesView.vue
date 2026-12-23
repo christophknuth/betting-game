@@ -138,7 +138,7 @@
                 >{{ statusLabel(fee.paymentStatus) }}</span>
               </td>
               <td>{{ formatDateTime(fee.paidAt) }}</td>
-              <td>{{ fee.paymentMethod ?? '–' }}</td>
+              <td>{{ paymentMethodLabel(fee.paymentMethod) }}</td>
             </tr>
           </tbody>
         </table>
@@ -155,7 +155,7 @@ import TippYearPicker from '@/components/TippYearPicker.vue'
 import api from '@/services/api'
 import { useQuery } from '@/composables/useCommand'
 import { useAuthStore } from '@/stores/auth'
-import { formatAmount, formatDate, formatDateTime, statusLabel } from '@/support/format'
+import { formatAmount, formatDate, formatDateTime, paymentMethodLabel, statusLabel } from '@/support/format'
 
 const authStore = useAuthStore()
 const query = useQuery()

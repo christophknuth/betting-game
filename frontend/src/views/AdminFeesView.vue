@@ -223,17 +223,12 @@
             <option value="">
               –
             </option>
-            <option value="bank_transfer">
-              Überweisung
-            </option>
-            <option value="paypal">
-              PayPal
-            </option>
-            <option value="cash">
-              bar
-            </option>
-            <option value="other">
-              sonstiges
+            <option
+              v-for="(label, method) in PAYMENT_METHODS"
+              :key="method"
+              :value="method"
+            >
+              {{ label }}
             </option>
           </select>
         </div>
@@ -282,7 +277,7 @@ import CommandFeedback from '@/components/CommandFeedback.vue'
 import FeeBalance from '@/components/FeeBalance.vue'
 import api from '@/services/api'
 import { useCommand, useQuery } from '@/composables/useCommand'
-import { formatAmount, formatDate, statusLabel } from '@/support/format'
+import { formatAmount, formatDate, PAYMENT_METHODS, statusLabel } from '@/support/format'
 
 const query = useQuery()
 const years = useQuery()
