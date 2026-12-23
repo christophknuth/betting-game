@@ -1,8 +1,0 @@
-# Minimal Caddyfile - the simplest possible configuration
-# Use this one for troubleshooting
-
-:80
-
-root * /var/www/html/public
-php_fastcgi php:9000
-file_server

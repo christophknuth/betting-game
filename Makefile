@@ -111,16 +111,3 @@ clean: ## Clean up containers and volumes
 
 fresh: clean start ## Fresh install (clean + start)
 	@make composer-install
-
-fix-caddy: ## Fix Caddy configuration issues
-	@echo "🔧 Fixing Caddy..."
-	@bash fix-caddy.sh
-
-fix-php-fpm: ## Fix PHP-FPM configuration issues
-	@echo "🔧 Fixing PHP-FPM..."
-	@bash fix-php-fpm.sh
-
-fix-all: ## Fix all configuration issues
-	@echo "🔧 Fixing all services..."
-	@bash fix-php-fpm.sh
-	@bash fix-caddy.sh

@@ -6,6 +6,22 @@ what was changed when, and why.
 
 ---
 
+## Files nothing used any more (2026-12-23)
+
+Twelve files are gone. The value objects `Email` and `ParticipantId` were used by nothing but
+their own tests. `file-structure.txt` listed the classes of the sports-betting game, and
+`docker/architecture.mermaid` showed a stack without Keycloak and the frontend. The Apache and
+Nginx examples, `public/.htaccess` among them, belonged to servers this project does not run on.
+
+The fallback configurations for Caddy and PHP-FPM went together with `fix-caddy.sh`,
+`fix-php-fpm.sh` and their make targets. On certain errors in the log the scripts replaced the
+real configuration with the minimal one. What to check by hand is still in
+[DOCKER.md](DOCKER.md).
+
+The artefacts of expansion stage E2 stay.
+
+---
+
 ## A ticket can be read and corrected (2026-12-23)
 
 A ticket was final the moment it was handed in. A Superzahl left out could not be added, and

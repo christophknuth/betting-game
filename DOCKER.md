@@ -543,19 +543,6 @@ Watch out: `rlimit_files` and `rlimit_core` **are** valid PHP-FPM directives (co
 what older notes in this repo claimed), they may just fail on missing container
 permissions. When in doubt, `php-fpm -t` tells you whether a directive is accepted.
 
-**Fallback configurations**
-
-```bash
-cp docker/Caddyfile.minimal    docker/Caddyfile      # or Caddyfile.alternative
-cp docker/php-fpm.conf.minimal docker/php-fpm.conf
-docker-compose restart
-
-# or use the helper scripts
-make fix-caddy
-make fix-php-fpm
-make fix-all
-```
-
 To run PHP-FPM without the custom pool config, comment out its mount in
 `docker-compose.yml` (the file is mounted, not baked into the image):
 
