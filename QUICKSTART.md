@@ -22,7 +22,7 @@ On its first start Keycloak needs 30–60 seconds for the realm import:
 `docker-compose logs -f keycloak`, wait for `Keycloak 26.7.x started`.
 
 The schema is loaded automatically from [database/schema.sql](database/schema.sql) on the
-database's first start. To load it again: `make db-reset`.
+database's first start. To load it again: `make db-reset`, which discards all data.
 
 **On a version switch** the schema is not loaded again — the data directory is no longer
 empty. What brings an existing database up to date is
@@ -359,8 +359,9 @@ docker-compose ps
 docker-compose logs db
 ```
 
-**Reload the schema** — `make db-reset` (deletes nothing, replays `schema.sql`; for a
-genuinely empty state use `docker-compose down -v`).
+**Reload the schema** — `make db-reset`. It replays `schema.sql`, which drops every table
+first, so **all data is gone**. `docker-compose down -v` goes further and removes the volumes,
+Keycloak's among them.
 
 ## Where to go next
 

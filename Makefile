@@ -71,11 +71,11 @@ db-migrate: ## Apply pending schema migrations (part of a version switch)
 db-migrate-status: ## Show which migrations are pending, apply nothing
 	docker-compose exec php php bin/migrate --status
 
-db-reset: ## Reset database
-	docker-compose exec db mysql -uroot -psecret betting_game < database/schema.sql
+db-reset: ## Reload database/schema.sql (discards all data)
+	docker-compose exec -T db mariadb -uroot -psecret betting_game < database/schema.sql
 
 db-shell: ## Open database shell
-	docker-compose exec db mysql -uroot -psecret betting_game
+	docker-compose exec db mariadb -uroot -psecret betting_game
 
 php-shell: ## Open PHP container shell
 	docker-compose exec php sh
