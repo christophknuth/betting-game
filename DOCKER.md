@@ -316,7 +316,7 @@ docker-compose exec php sh
 # Database
 make db-shell
 # or
-docker-compose exec db mysql -uroot -psecret betting_game
+docker-compose exec db mariadb -uroot -psecret betting_game
 
 # Caddy
 make caddy-shell
@@ -325,14 +325,14 @@ make caddy-shell
 ### Database Operations
 
 ```bash
-# Reset database (reload schema)
+# Reset database (reload schema.sql, discards all data)
 make db-reset
 
 # Backup database
-docker-compose exec db mysqldump -uroot -psecret betting_game > backup.sql
+docker-compose exec -T db mariadb-dump -uroot -psecret betting_game > backup.sql
 
 # Restore database
-docker-compose exec -T db mysql -uroot -psecret betting_game < backup.sql
+docker-compose exec -T db mariadb -uroot -psecret betting_game < backup.sql
 
 # Access PHPMyAdmin
 open http://localhost:8081
