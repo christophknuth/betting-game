@@ -5,14 +5,18 @@ Notes for Claude Code in this repository.
 ## Read this first
 
 **[AGENTS.md](AGENTS.md) holds the complete project guide** — domain, architecture,
-commands, conventions, pitfalls. This file only adds what comes on top for Claude Code in
-this working environment. Where the two contradict, AGENTS.md wins.
+commands, conventions, pitfalls. The line below imports it, because a link alone does not
+load it. This file only adds what comes on top for Claude Code in this working environment.
+Where the two contradict, AGENTS.md wins.
+
+@AGENTS.md
 
 ## In brief
 
 A PHP 8.4 API for a **Lotto 6 aus 49 syndicate**. No framework, onion architecture,
-event sourcing + CQRS, MariaDB, Keycloak (OIDC). Expansion stage **base**: participants
-only read, the administrator writes everything.
+event sourcing + CQRS, MariaDB, Keycloak (OIDC). Expansion stage **base, plus E1-01**:
+participants only read and the administrator writes everything, except that a signed-in
+account can register itself as a participant.
 
 ## Running analyses and tests
 
@@ -20,12 +24,8 @@ PHP, Composer and PHPUnit do not have to be installed locally — they run in th
 
 **Tests belong in the dedicated test environment**, not in the `php` container: that one's
 `DB_DATABASE` is the development database, and the integration suite truncates every table
-before each test. `IntegrationTestCase` now refuses anything that does not end in `_test` —
-so inside the `php` container all 393 integration tests skip themselves. That is a count to
-re-check rather than to trust: it grows with the suite, and the way to read it off is
-`docker-compose -f docker-compose.test.yml run --rm -e DB_DATABASE=betting_game test
-vendor/bin/phpunit --no-coverage`, which points the suite at a name the guard refuses and
-reports how many it turned away.
+before each test. `IntegrationTestCase` refuses anything that does not end in `_test` — so
+inside the `php` container every integration test skips itself.
 
 ```bash
 docker-compose -f docker-compose.test.yml up -d test-db
@@ -33,6 +33,11 @@ docker-compose -f docker-compose.test.yml run --rm test                    # php
 docker-compose -f docker-compose.test.yml run --rm test vendor/bin/phpstan analyse
 docker-compose -f docker-compose.test.yml down -v
 ```
+
+**The integration suite outlasts the default command timeout.** It took about six minutes
+on 2026-12-23, the timeout is two: raise it or run the suite in the background. The unit
+suite is done in seconds (`--testsuite Unit`, the command is in AGENTS.md section 5) and is
+the one for checking in between. It does not replace the full run.
 
 Static analysis on its own also runs in the dev container (`docker-compose exec php
 vendor/bin/phpstan analyse`) — that one writes nothing.
