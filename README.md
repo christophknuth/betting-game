@@ -342,10 +342,10 @@ the full stack.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 299 test methods — domain logic, value objects, JWT, HTTP helpers | none |
+| `tests/Unit` | 27 files, 294 test methods — domain logic, value objects, JWT, HTTP helpers | none |
 | `tests/Integration` | 34 files, 393 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-692 test methods, which PHPUnit reports as **726 tests** — a data provider counts each of its
+687 test methods, which PHPUnit reports as **721 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite
@@ -354,7 +354,7 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 
 - **PHPStan level 10** on `src`, clean (`phpstan.neon`, `treatPhpDocTypesAsCertain: false`)
 - **PSR-12**, `declare(strict_types=1);` in every file
-- 205 files under `src/`, one class per file
+- 213 files under `src/`, one class per file
 
 ## Dependencies
 
@@ -378,7 +378,6 @@ The change of course to the lottery domain (`f1d0771`) did not take everything a
 | What | State |
 |---|---|
 | [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml), [database/schema-e2-sports.sql](database/schema-e2-sports.sql) | Deliberately kept for expansion stage E2 |
-| `docker/Caddyfile.minimal`, `Caddyfile.alternative`, `php-fpm.conf.minimal` | Remnants of troubleshooting; only the ones mounted from `docker-compose.yml` are active |
 
 ## Licence
 

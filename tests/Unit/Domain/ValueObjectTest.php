@@ -6,9 +6,7 @@ namespace BettingGame\Tests\Unit\Domain;
 
 use BettingGame\Domain\Exception\InvalidArgumentException;
 use BettingGame\Domain\ValueObject\DisplayName;
-use BettingGame\Domain\ValueObject\Email;
 use BettingGame\Domain\ValueObject\LottoNumbers;
-use BettingGame\Domain\ValueObject\ParticipantId;
 use BettingGame\Domain\ValueObject\Superzahl;
 use BettingGame\Domain\ValueObject\TippYearStatus;
 use BettingGame\Domain\ValueObject\WinningClass;
@@ -17,25 +15,6 @@ use PHPUnit\Framework\TestCase;
 
 final class ValueObjectTest extends TestCase
 {
-    // ----------------------------------------------------------- ParticipantId
-
-    public function testParticipantIdKeepsItsValue(): void
-    {
-        self::assertSame(123, (new ParticipantId(123))->value());
-    }
-
-    public function testParticipantIdRejectsZero(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        new ParticipantId(0);
-    }
-
-    public function testParticipantIdRejectsNegative(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        new ParticipantId(-1);
-    }
-
     // ------------------------------------------------------------ LottoNumbers
 
     public function testLottoNumbersAreStoredSorted(): void
@@ -191,7 +170,7 @@ final class ValueObjectTest extends TestCase
         WinningClass::fromMatch(7, false);
     }
 
-    // ------------------------------------------------------- DisplayName/Email
+    // ------------------------------------------------------------- DisplayName
 
     public function testDisplayNameIsTrimmed(): void
     {
@@ -208,16 +187,5 @@ final class ValueObjectTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         new DisplayName(str_repeat('A', 51));
-    }
-
-    public function testEmailIsNormalised(): void
-    {
-        self::assertSame('alice@example.com', (new Email('Alice@Example.COM'))->value());
-    }
-
-    public function testEmailRejectsInvalidFormat(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        new Email('not-an-email');
     }
 }

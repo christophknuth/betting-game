@@ -173,7 +173,7 @@ A rejected unique key is a business rule saying no — not a database error.
 ## 4. Directory structure
 
 ```
-src/                              205 files, one class per file
+src/                              213 files, one class per file
 ├── Domain/                       THE CORE — no outward dependencies
 │   ├── Model/                    aggregates: TippYear, BetPeriod, BetRow, Ticket,
 │   │                             Draw, Fee, Participant + the RecordsEvents trait
@@ -363,12 +363,12 @@ class belongs to. No comments that restate the signature.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 299 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
+| `tests/Unit` | 27 files, 294 test methods — domain logic, value objects, auth/JWT, HTTP helpers | none |
 | `tests/Integration` | 34 files, 393 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-692 test methods in total — **PHPUnit reports 726 tests**, because a data provider counts
+687 test methods in total — **PHPUnit reports 721 tests**, because a data provider counts
 each of its data sets as a test of its own. Both numbers are right; count methods with
-`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 726 from the run
+`grep -rhoE "public function test[A-Za-z0-9_]*\(" tests | wc -l`, and take 721 from the run
 itself. The three base classes (`IntegrationTestCase`, `ApplicationTestCase`, `HttpTestCase`)
 are not counted as files here.
 
@@ -571,9 +571,6 @@ tables, a route without the `command` flag, a controller method with
   ```
 
 - **Do not touch:** `vendor/`, `coverage/`, `.phpunit.cache/`, `var/` — generated.
-- **Duplicate configuration files** in `docker/` (`Caddyfile.minimal`,
-  `Caddyfile.alternative`, `php-fpm.conf.minimal`) are remnants of troubleshooting; only the
-  ones mounted from `docker-compose.yml` are active.
 
 ---
 

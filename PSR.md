@@ -56,8 +56,8 @@ tests/Unit/Infrastructure/FileCacheTest.php
 The namespace maps 1:1 onto the directory structure:
 
 ```
-BettingGame\Domain\ValueObject\ParticipantId
-→ src/Domain/ValueObject/ParticipantId.php
+BettingGame\Domain\ValueObject\LottoNumbers
+→ src/Domain/ValueObject/LottoNumbers.php
 ```
 
 ```json
@@ -79,7 +79,7 @@ After structural changes: `composer dump-autoload`.
 
 ## PSR-12: coding style
 
-- `declare(strict_types=1);` in all 153 files under `src/` and in `tests/`
+- `declare(strict_types=1);` in all 213 files under `src/` and in `tests/`
 - 4 spaces of indentation, opening braces of classes on a new line
 - `final` classes by default
 - visibility modifiers on all properties and methods
