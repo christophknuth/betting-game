@@ -53,6 +53,16 @@
     v-else
     @submit.prevent="submit"
   >
+    <!-- B-32: ein Vorschlag, kein Ergebnis. Gebucht wird mit dem Knopf unten. -->
+    <p
+      v-if="suggested"
+      class="state note"
+    >
+      <strong>Quoten liegen vor, die Bestätigung steht noch aus.</strong>
+      Abgerufen bei Lotto Hessen am {{ formatDateTime(quotes.fetchedAt) }} Uhr. Der Gewinn
+      zählt erst, wenn er hier bestätigt ist. Die Beträge lassen sich vorher ändern.
+    </p>
+
     <div class="field">
       <span class="label">Angabe des Gewinns</span>
       <div class="modes">
@@ -134,7 +144,7 @@
       :disabled="pending || !filled || !explained"
       type="submit"
     >
-      {{ pending ? 'Wird gesendet …' : 'Gewinn eintragen' }}
+      {{ pending ? 'Wird gesendet …' : suggested ? 'Gewinn bestätigen' : 'Gewinn eintragen' }}
     </button>
   </form>
 </template>
@@ -142,7 +152,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import MoneyInput from '@/components/MoneyInput.vue'
-import { formatAmount, winningClassLabel } from '@/support/format'
+import { formatAmount, formatDateTime, winningClassLabel } from '@/support/format'
 
 /**
  * B-23: what the ticket won, entered as one sum or class by class.
@@ -181,6 +191,12 @@ const props = defineProps({
   status: { type: String, default: 'drawn' },
 
   pending: { type: Boolean, default: false },
+
+  /**
+   * B-32: the imported quotes of this draw, `{ fetchedAt, winningClasses }`, or
+   * null. They fill the fields in and book nothing.
+   */
+  quotes: { type: Object, default: null },
 
   /**
    * The year has been distributed (B-29): winnings change only together with
@@ -222,6 +238,38 @@ watch(
   list => list.forEach(entry => {
     perClass[entry.winningClass] ??= null
   }),
+  { immediate: true }
+)
+
+const quoteOf = winningClass =>
+  props.quotes?.winningClasses?.find(quote => quote.winningClass === winningClass)?.amountPerRow ?? 0
+
+/**
+ * B-32: whether there is something to confirm here.
+ *
+ * Only while nothing is booked - afterwards the booked figure counts, and the
+ * quotes must not stand beside it like a second one. And only with an amount
+ * for every class the ticket reached: 0.00 says that nobody in the country won
+ * it, which cannot be right where one of these rows did.
+ */
+const suggested = computed(() =>
+  !evaluated.value && achieved.value.length > 0 && achieved.value.every(entry => quoteOf(entry.winningClass) > 0)
+)
+
+// The draws and their quotes arrive in either order, and a corrected draw may
+// reach other classes than before. What somebody has typed by then stays.
+watch(
+  [suggested, achieved],
+  ([isSuggested]) => {
+    if (!isSuggested || total.value !== null) {
+      return
+    }
+
+    mode.value = 'classes'
+    achieved.value.forEach(entry => {
+      perClass[entry.winningClass] ??= quoteOf(entry.winningClass)
+    })
+  },
   { immediate: true }
 )
 

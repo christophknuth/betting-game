@@ -79,7 +79,7 @@ After structural changes: `composer dump-autoload`.
 
 ## PSR-12: coding style
 
-- `declare(strict_types=1);` in all 213 files under `src/` and in `tests/`
+- `declare(strict_types=1);` in all 224 files under `src/` and in `tests/`
 - 4 spaces of indentation, opening braces of classes on a new line
 - `final` classes by default
 - visibility modifiers on all properties and methods
@@ -194,7 +194,7 @@ if ($container->has(BetRowRepositoryInterface::class)) {
 
 Registered services: `PDO`, `LoggerInterface`, `CacheInterface`, `KeySource`,
 `TokenVerifier`, `KeycloakService`, `AuthMiddleware`, `Db`, `EventStoreInterface`, the
-nine domain repository interfaces, `ProjectionManager`, the 19 command and 15 query
+ten domain repository interfaces, `ProjectionManager`, the 19 command and 16 query
 handlers, the 12 controllers, `Router`, `ErrorMapper` and `Kernel`.
 
 The `Kernel` resolves controllers **at runtime through the container** – from the name in

@@ -171,6 +171,13 @@ final class Router
                 'role' => 'admin',
                 'command' => true,
             ]);
+            // B-32: what the winnings above are suggested from. Its own route,
+            // because the draws of a year are read by every member.
+            $r->addRoute('GET', '/admin/tipp-years/{tippYearId:\d+}/draw-quotes', [
+                'controller' => 'AdminDrawController',
+                'method' => 'quotes',
+                'role' => 'admin',
+            ]);
 
             // --- Admin: tipp year (B-10 to B-14) ---
 

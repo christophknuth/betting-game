@@ -10,6 +10,7 @@ The application uses a modern, high-performance Docker stack:
 |---------|-------|------|-------------|
 | **PHP** | `php:8.4-fpm-alpine` (built from `docker/Dockerfile.php`) | 9000 (internal) | PHP-FPM with OPcache optimization |
 | **Scheduler** | the same as PHP | — | Runs `bin/turn-of-year` every hour (B-20) |
+| **Importer** | the same as PHP | — | Runs `bin/import-draws` every minute (B-32), switched off by default |
 | **Caddy** | `caddy:2.11-alpine` | 8080, 8443 | Modern web server with auto-HTTPS |
 | **MariaDB** | `mariadb:11.4` | 3306 | Latest stable database |
 | **PHPMyAdmin** | `phpmyadmin:latest` | 8081 | Database management UI |
@@ -132,6 +133,29 @@ docker-compose exec php php bin/turn-of-year       # now instead of within the h
 
 It tries again after a minute when a run failed, which on a first start it does until the
 database is up and migrated. One instance is enough, and several do no harm.
+
+### Importing the draws
+
+The `importer` service fetches the numbers and the quotes of the draws from Lotto Hessen (B-32).
+It looks every minute whether something is due, and asks once per draw for each. **It is switched
+off.** Whether the interface may be used has to be settled with Lotto Hessen first. In `.env`:
+
+| Variable | Default | |
+|---|---|---|
+| `LOTTERY_IMPORT` | `false` | `true` switches it on |
+| `LOTTERY_NUMBERS_AT` | `20:30` | on the day of the draw, German time |
+| `LOTTERY_QUOTES_AT` | `12:00` | on the day after |
+
+The draw on a Saturday is at 20:25, so 20:30 can be too early for its numbers, and there is no
+second try. `LOTTERY_NUMBERS_AT=21:30` leaves more room.
+
+```bash
+docker-compose up -d importer                      # after a change to .env
+docker-compose logs importer                       # what was fetched, and what was not
+```
+
+What could not be fetched is entered by hand. The table `draw_import` says what was asked and
+what came of it.
 
 ### Schema changes
 
@@ -529,7 +553,7 @@ docker-compose exec caddy nc -z php 9000                       # network reachab
 curl http://localhost:8080/health                              # API answers?
 ```
 
-Expected containers: `betting-game-caddy`, `-php`, `-scheduler`, `-db`, `-frontend`,
+Expected containers: `betting-game-caddy`, `-php`, `-scheduler`, `-importer`, `-db`, `-frontend`,
 `-phpmyadmin`, `-keycloak`, `-keycloak-db`.
 
 ### Known configuration pitfalls

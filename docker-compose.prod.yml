@@ -85,6 +85,39 @@ services:
     networks:
       - betting-game
 
+  # B-32: fetches draws and quotes from the lottery company, once LOTTERY_IMPORT
+  # is true. Looks every minute whether something is due; that each draw is asked
+  # about only once is decided by the database, so a restart asks nothing again.
+  importer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: betting-game:latest
+    init: true
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: ${DB_DATABASE:-betting_game}
+      DB_USERNAME: ${DB_USERNAME:?set DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      LOTTERY_IMPORT: ${LOTTERY_IMPORT:-false}
+      LOTTERY_NUMBERS_AT: "${LOTTERY_NUMBERS_AT:-20:30}"
+      LOTTERY_QUOTES_AT: "${LOTTERY_QUOTES_AT:-12:00}"
+      # `app` migrates, and this waits for it
+      MIGRATE_ON_START: "0"
+    command: ["sh", "-c", "while :; do php bin/import-draws; sleep 60; done"]
+    # The image's own check asks the web server, and there is none here
+    healthcheck:
+      disable: true
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - betting-game
+
   db:
     image: mariadb:11.4
     restart: unless-stopped

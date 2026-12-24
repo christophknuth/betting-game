@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace BettingGame\Infrastructure\DI;
 
 use BettingGame\Application\Command;
+use BettingGame\Application\Import\ImportSchedule;
+use BettingGame\Application\Import\LotteryResults;
 use BettingGame\Application\Projection\ProjectionManager;
 use BettingGame\Application\Query;
 use BettingGame\Domain\Repository\CommandLogRepositoryInterface;
 use BettingGame\Domain\Repository\ProjectionStateRepositoryInterface;
 use BettingGame\Domain\Repository\BetPeriodRepositoryInterface;
 use BettingGame\Domain\Repository\BetRowRepositoryInterface;
+use BettingGame\Domain\Repository\DrawImportRepositoryInterface;
 use BettingGame\Domain\Repository\DrawRepositoryInterface;
 use BettingGame\Domain\Repository\EventStoreInterface;
 use BettingGame\Domain\Repository\FeeRepositoryInterface;
@@ -28,6 +31,7 @@ use BettingGame\Infrastructure\Cache\FileCache;
 use BettingGame\Infrastructure\Config\Config;
 use BettingGame\Infrastructure\EventStore\PdoEventStore;
 use BettingGame\Infrastructure\Logging\LoggerFactory;
+use BettingGame\Infrastructure\Lottery\LottoHessen;
 use BettingGame\Infrastructure\Persistence\BetPeriodRepository;
 use BettingGame\Infrastructure\Persistence\BetRowRepository;
 use BettingGame\Infrastructure\Persistence\CommandLogRepository;
@@ -35,11 +39,13 @@ use BettingGame\Infrastructure\Persistence\Db;
 use BettingGame\Infrastructure\Persistence\PdoTransaction;
 use BettingGame\Infrastructure\Persistence\ProjectionStateRepository;
 use BettingGame\Infrastructure\Projection;
+use BettingGame\Infrastructure\Persistence\DrawImportRepository;
 use BettingGame\Infrastructure\Persistence\DrawRepository;
 use BettingGame\Infrastructure\Persistence\FeeRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantRepository;
 use BettingGame\Infrastructure\Persistence\TicketRepository;
 use BettingGame\Infrastructure\Persistence\TippYearRepository;
+use BettingGame\Presentation\Console\DrawImportRun;
 use BettingGame\Presentation\Console\TurnOfYearRun;
 use BettingGame\Presentation\Controller;
 use BettingGame\Presentation\Controller\HealthController;
@@ -220,6 +226,7 @@ final class Container
             BetRowRepositoryInterface::class => \DI\autowire(BetRowRepository::class),
             TicketRepositoryInterface::class => \DI\autowire(TicketRepository::class),
             DrawRepositoryInterface::class => \DI\autowire(DrawRepository::class),
+            DrawImportRepositoryInterface::class => \DI\autowire(DrawImportRepository::class),
             FeeRepositoryInterface::class => \DI\autowire(FeeRepository::class),
             CommandLogRepositoryInterface::class => \DI\autowire(CommandLogRepository::class),
             ProjectionStateRepositoryInterface::class => \DI\autowire(ProjectionStateRepository::class),
@@ -277,6 +284,7 @@ final class Container
             // Query handlers
             Query\GetBetPeriodsHandler::class => \DI\autowire(),
             Query\GetBetRowHandler::class => \DI\autowire(),
+            Query\GetDrawQuotesHandler::class => \DI\autowire(),
             Query\GetDrawsHandler::class => \DI\autowire(),
             Query\GetFeesHandler::class => \DI\autowire(),
             Query\GetMembershipsHandler::class => \DI\autowire(),
@@ -323,8 +331,26 @@ final class Container
 
             Kernel::class => \DI\autowire(),
 
-            // The clock's way in (B-20), beside HTTP's
+            // B-32: where draws are fetched from, and when
+            LotteryResults::class => static function (PsrContainerInterface $c): LotteryResults {
+                $settings = $c->get(Config::class);
+                assert($settings instanceof Config);
+
+                return new LottoHessen(new CurlFetcher(), $settings->string('lottery.url'));
+            },
+            ImportSchedule::class => static function (PsrContainerInterface $c): ImportSchedule {
+                $settings = $c->get(Config::class);
+                assert($settings instanceof Config);
+
+                return new ImportSchedule(
+                    $settings->string('lottery.numbers_at', '20:30'),
+                    $settings->string('lottery.quotes_at', '12:00')
+                );
+            },
+
+            // The clock's ways in (B-20, B-32), beside HTTP's
             TurnOfYearRun::class => \DI\autowire(),
+            DrawImportRun::class => \DI\autowire(),
         ]);
 
         return new PsrContainer($builder->build());

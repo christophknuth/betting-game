@@ -212,6 +212,11 @@ export default {
       return client.put(`/admin/draws/${drawId}/winnings`, data, command(idempotencyKey))
     },
 
+    /** B-32: the imported quotes of a year, one entry per draw date. Not booked yet. */
+    getDrawQuotes(tippYearId) {
+      return client.get(`/admin/tipp-years/${tippYearId}/draw-quotes`)
+    },
+
     // --- Tipp year (B-10 to B-14) ---
 
     getTippYears(status = null) {

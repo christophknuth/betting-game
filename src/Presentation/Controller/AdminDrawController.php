@@ -10,21 +10,37 @@ use BettingGame\Application\Command\RecordDrawCommand;
 use BettingGame\Application\Command\RecordDrawHandler;
 use BettingGame\Application\Command\RecordDrawWinningsCommand;
 use BettingGame\Application\Command\RecordDrawWinningsHandler;
+use BettingGame\Application\Query\GetDrawQuotesHandler;
+use BettingGame\Application\Query\GetDrawQuotesQuery;
 use BettingGame\Presentation\Http\Input;
 use BettingGame\Presentation\Http\JsonResponse;
 use BettingGame\Presentation\Http\Request;
 use BettingGame\Presentation\Http\WinningsInput;
 
 /**
- * B-08 and B-09: the draw, and what the ticket won in it.
+ * B-08 and B-09: the draw, and what the ticket won in it. B-32: the imported
+ * quotes that wait for the second of them.
  */
 final class AdminDrawController
 {
     public function __construct(
         private RecordDrawHandler $recordDraw,
         private CorrectDrawHandler $correctDraw,
-        private RecordDrawWinningsHandler $recordWinnings
+        private RecordDrawWinningsHandler $recordWinnings,
+        private GetDrawQuotesHandler $quotes
     ) {
+    }
+
+    /**
+     * B-32
+     *
+     * @param array<string, string> $params
+     */
+    public function quotes(Request $request, array $params): JsonResponse
+    {
+        return JsonResponse::ok(
+            $this->quotes->handle(new GetDrawQuotesQuery(Input::pathInt($params, 'tippYearId')))->toArray()
+        );
     }
 
     /**

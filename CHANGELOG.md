@@ -6,6 +6,18 @@ what was changed when, and why.
 
 ---
 
+## Draws are fetched from Lotto Hessen (2026-12-24)
+
+**B-32, `bin/import-draws`.** An `importer` container asks Lotto Hessen for the numbers at 20:30 on
+the day of a draw and for the quotes at noon the day after, once each. The numbers are recorded as
+if the administrator had entered them, signed `system:draw-import`. The quotes are only stored:
+they appear filled in at the draw, and count once an administrator has confirmed them.
+
+It is switched off until `LOTTERY_IMPORT=true`, because it is not settled whether the interface may
+be used. Migration `0010` adds `draw_import` and `draw_quote`.
+
+---
+
 ## Files nothing used any more (2026-12-23)
 
 Twelve files are gone. The value objects `Email` and `ParticipantId` were used by nothing but

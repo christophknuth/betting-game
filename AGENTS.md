@@ -186,6 +186,7 @@ src/                              one class per file
 ├── Application/
 │   ├── Command/                  commands + handlers, CommandResult, Transaction
 │   ├── Query/                    queries + handlers, QueryResult
+│   ├── Import/                   what B-32 fetches, when, and the interface it comes through
 │   └── Projection/               ProjectionManager, Projector, ProjectionStatus
 ├── Infrastructure/
 │   ├── Auth/                     TokenVerifier, JwkSet, KeycloakKeys, AuthMiddleware
@@ -195,17 +196,19 @@ src/                              one class per file
 │   ├── EventStore/               PdoEventStore
 │   ├── Persistence/              Db + repositories, EventSourcedRepository as the base
 │   ├── Projection/               the projectors, one per read model
+│   ├── Lottery/                  LottoHessen, the source of B-32
 │   └── Logging/                  LoggerFactory (Monolog, PSR-3)
 ├── Presentation/
 │   ├── Controller/               the controllers
 │   ├── Http/                     Kernel, Request, JsonResponse, Input, Authorization,
 │   │                             ErrorMapper
 │   ├── Router/                   Router (FastRoute)
-│   └── Console/                  TurnOfYearRun (B-20) — a command that no request brings
+│   └── Console/                  TurnOfYearRun (B-20), DrawImportRun (B-32) — what no request brings
 └── Support/                      Row (typed access to DB rows), SchemaOutOfDateException
 
 bin/migrate                       applies database/migrations/ (part of a version switch)
 bin/turn-of-year                  B-20: ends an expired year, starts its successor (hourly)
+bin/import-draws                  B-32: fetches numbers and quotes, once per draw (off by default)
 tests/Unit/                       without a database
 tests/Integration/                needs MariaDB, otherwise skips itself
 config/config.php                 all values from environment variables
@@ -478,6 +481,9 @@ tables, a route without the `command` flag, a controller method with
   several wins. Never write the condition out again.
 - **...and `Ticket::plays()` says it a third time**, for a ticket whose correction is not saved
   yet (B-31). `TicketCorrectionTest` compares the two day by day; change one, change both.
+- **Imported quotes are not winnings** (B-32). `draw_quote` only fills the form in; money counts
+  once an administrator has booked it through B-09. The table stands in no event and belongs to no
+  projector, so nothing may be computed from it.
 
 ### Fees and the distribution
 

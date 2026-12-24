@@ -31,7 +31,7 @@
       <button
         class="btn-secondary"
         :disabled="!tippYearId || draws.loading"
-        @click="loadDraws"
+        @click="loadYear"
       >
         Aktualisieren
       </button>
@@ -41,6 +41,13 @@
       class="state error"
     >
       {{ years.error }}
+    </div>
+    <!-- B-32: ohne die Quoten lässt sich der Gewinn weiterhin von Hand eintragen -->
+    <div
+      v-if="quotes.error"
+      class="state error"
+    >
+      Die abgerufenen Quoten konnten nicht geladen werden: {{ quotes.error }}
     </div>
   </div>
 
@@ -250,6 +257,7 @@
         :winning-classes="draw.ticket.winningClasses ?? []"
         :status="draw.status"
         :pending="winningsCmds[draw.drawId]?.pending ?? false"
+        :quotes="quotesByDate[draw.drawDate] ?? null"
         :reason-required="distributed"
         @submit="payload => recordWinnings(draw.drawId, payload)"
       />
@@ -274,6 +282,7 @@ import { formatAmount, formatDate, statusLabel } from '@/support/format'
 
 const years = useQuery()
 const draws = useQuery()
+const quotes = useQuery()
 const recordCmd = useCommand()
 
 const tippYearId = ref('')
@@ -285,6 +294,11 @@ const editing = reactive({})
 
 const tippYears = computed(() => years.data?.tippYears ?? [])
 const drawList = computed(() => draws.data?.draws ?? [])
+
+// B-32: by date and not by id - the quotes can be there before the draw is
+const quotesByDate = computed(() =>
+  Object.fromEntries((quotes.data?.quotes ?? []).map(entry => [entry.drawDate, entry]))
+)
 
 // B-29: from here on winnings change only together with the shares cut from them
 const distributed = computed(() =>
@@ -314,9 +328,18 @@ function loadDraws() {
   }
 }
 
+/** The draws and what was imported for them - the latter only changes with time. */
+function loadYear() {
+  loadDraws()
+
+  if (tippYearId.value) {
+    quotes.load(() => api.admin.getDrawQuotes(tippYearId.value))
+  }
+}
+
 // Choosing a year loads it; the button beside the dropdown is for fetching the
 // same year again, which is a different intention and keeps its own word.
-watch(tippYearId, loadDraws)
+watch(tippYearId, loadYear)
 
 /** A day, six numbers and a Superzahl - the same three for entry and correction. */
 const isComplete = draw =>

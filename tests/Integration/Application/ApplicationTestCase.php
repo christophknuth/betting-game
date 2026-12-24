@@ -30,6 +30,7 @@ use BettingGame\Application\Command\SettleOpenFees;
 use BettingGame\Application\Command\SubmitTicketHandler;
 use BettingGame\Application\Query\GetBetPeriodsHandler;
 use BettingGame\Application\Query\GetBetRowHandler;
+use BettingGame\Application\Query\GetDrawQuotesHandler;
 use BettingGame\Application\Query\GetDrawsHandler;
 use BettingGame\Application\Query\GetFeesHandler;
 use BettingGame\Application\Query\GetMembershipsHandler;
@@ -47,6 +48,7 @@ use BettingGame\Domain\ValueObject\TippYearStatus;
 use BettingGame\Infrastructure\Persistence\BetPeriodRepository;
 use BettingGame\Infrastructure\Persistence\BetRowRepository;
 use BettingGame\Infrastructure\Persistence\CommandLogRepository;
+use BettingGame\Infrastructure\Persistence\DrawImportRepository;
 use BettingGame\Infrastructure\Persistence\DrawRepository;
 use BettingGame\Infrastructure\Persistence\FeeRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantRepository;
@@ -78,6 +80,7 @@ abstract class ApplicationTestCase extends IntegrationTestCase
     protected BetRowRepository $betRows;
     protected TicketRepository $tickets;
     protected DrawRepository $draws;
+    protected DrawImportRepository $drawImports;
     protected FeeRepository $fees;
     protected ParticipantRepository $participants;
     protected CommandLogRepository $commandLog;
@@ -100,6 +103,7 @@ abstract class ApplicationTestCase extends IntegrationTestCase
         $this->fees = new FeeRepository($this->db, $this->eventStore, $this->projectionState);
         $this->participants = new ParticipantRepository($this->db, $this->eventStore, $this->projectionState);
         $this->commandLog = new CommandLogRepository($this->db);
+        $this->drawImports = new DrawImportRepository($this->db);
         $this->transaction = new PdoTransaction($this->db);
     }
 
@@ -297,6 +301,11 @@ abstract class ApplicationTestCase extends IntegrationTestCase
     protected function getDraws(): GetDrawsHandler
     {
         return new GetDrawsHandler($this->draws, $this->tippYears);
+    }
+
+    protected function getDrawQuotes(): GetDrawQuotesHandler
+    {
+        return new GetDrawQuotesHandler($this->drawImports, $this->tippYears);
     }
 
     protected function getTickets(): GetTicketsHandler
