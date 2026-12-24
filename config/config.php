@@ -97,6 +97,16 @@ return [
         'leeway' => (int) ($env('KEYCLOAK_LEEWAY', '30') ?? '30'),
     ],
 
+    // B-32: fetching draws and quotes from the lottery company. Off unless it is
+    // asked for, because it calls somebody else's server. The times are German
+    // ones, whatever zone the container runs in.
+    'lottery' => [
+        'import' => $flag($env('LOTTERY_IMPORT'), false),
+        'url' => $env('LOTTERY_URL', 'https://services.lotto-hessen.de/spielinformationen'),
+        'numbers_at' => $env('LOTTERY_NUMBERS_AT', '20:30'),
+        'quotes_at' => $env('LOTTERY_QUOTES_AT', '12:00'),
+    ],
+
     // There is deliberately no JWT secret here. Tokens are signed by Keycloak
     // with RS256 and verified against its published public key; a shared secret
     // would only invite an HS256 path, and an application that accepts both is

@@ -261,6 +261,20 @@ erDiagram
         datetime last_published_at
     }
 
+    DrawImport {
+        string kind PK "numbers / quotes"
+        date draw_date PK "one request per kind and draw"
+        string outcome "asked / imported / failed"
+        text failure "nullable"
+        datetime asked_at
+    }
+
+    DrawQuote {
+        date draw_date PK "no FK - can be there before the draw"
+        json amounts "winning class to amount per row, not booked"
+        datetime fetched_at
+    }
+
     CommandLog {
         string command_id PK "UUID - returned as CommandResponse.commandId"
         string idempotency_key UK "nullable - client supplied, dedupes retries"

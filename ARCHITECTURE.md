@@ -3,8 +3,8 @@
 How the application is built, and why. The domain is in
 [USER_STORIES.md](USER_STORIES.md), the working guide in [AGENTS.md](AGENTS.md).
 
-State: expansion stage base, fully implemented — 31 domain stories, 4 operations stories,
-36 routes.
+State: expansion stage base, fully implemented — 32 domain stories, 4 operations stories,
+37 routes.
 
 ---
 
@@ -113,6 +113,11 @@ One command does not come over HTTP: `bin/turn-of-year` (B-20). It goes through
 command line, which writes the same command log and signs as `system:turn-of-year`. Several runs
 at once are decided by the year's version and the unique key on the running year, not by a lock.
 
+`bin/import-draws` (B-32) is the second way in without HTTP. It records a draw with the same
+handler as the administrator and signs as `system:draw-import`. The quotes it fetches are kept
+beside the event log, in a table no projector writes: they are a suggestion, and only the
+figure an administrator confirms becomes an event.
+
 ### Read path
 
 Query handlers read the projection tables directly. No events, no reconstruction, no joins
@@ -177,7 +182,7 @@ useful nonetheless — that is where a retry looks up what the first attempt pro
 
 ## 4. Class map
 
-213 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
+224 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
 The namespace root is historically `BettingGame\`, despite the lotto domain.
 
 ### Domain (`src/Domain/`)
@@ -187,7 +192,7 @@ The namespace root is historically `BettingGame\`, despite the lotto domain.
 | `Model/` | 7 aggregates — `TippYear`, `BetPeriod`, `BetRow`, `Ticket`, `Draw`, `Fee`, `Participant` — plus the trait `RecordsEvents` |
 | `ValueObject/` | `LottoNumbers`, `Superzahl`, `DateRange`, `EvenSplit`, `WinningClass`, `TippYearStatus`, `DisplayName` |
 | `Event/` | `DomainEvent` + 21 concrete events |
-| `Repository/` | 10 interfaces + `RecordedEvent` |
+| `Repository/` | 11 interfaces + `RecordedEvent` |
 | `Service/` | `WinningsDistribution` |
 | `Exception/` | `DomainException` + 6 classes under it |
 
@@ -230,7 +235,8 @@ live in the schema, not in code. Without it the application layer would have to 
 | Directory | Contents |
 |---|---|
 | `Command/` | 19 commands + handlers, `CommandResult`, `CommandContext`, `Transaction` |
-| `Query/` | 15 queries + handlers, `QueryResult` |
+| `Query/` | 16 queries + handlers, `QueryResult` |
+| `Import/` | `ImportSchedule`, `LotteryResults` — what B-32 needs from outside, and when |
 | `Projection/` | `ProjectionManager`, `Projector`, `ProjectionStatus` |
 
 Handlers know nothing about HTTP: they take a DTO, work through repository interfaces and
@@ -248,6 +254,7 @@ throw domain exceptions.
 | B-29 | `CorrectPayout` | — |
 | B-31 | `CorrectTicket` | — |
 | B-19 / B-20 | `AssignSuccessor`, `TurnOfYear` | — |
+| B-32 | `RecordDraw` | `GetDrawQuotes` |
 | OPS-01 / OPS-03 | — | `GetCommandStatus`, `GetAuditTrail` |
 
 ### Infrastructure (`src/Infrastructure/`)
@@ -259,8 +266,9 @@ throw domain exceptions.
 | `Config/` | `Config` — typed access to the config array |
 | `DI/` | `Container` (PHP-DI), `PsrContainer` (PSR-11) |
 | `EventStore/` | `PdoEventStore` |
-| `Persistence/` | `Db` + 9 repositories, `EventSourcedRepository` as the base, `Migrator`/`Migration` |
+| `Persistence/` | `Db` + 10 repositories, `EventSourcedRepository` as the base, `Migrator`/`Migration` |
 | `Projection/` | 7 projectors, one per read model |
+| `Lottery/` | `LottoHessen` — reads the published numbers and quotes (B-32) |
 | `Logging/` | `LoggerFactory` (Monolog, PSR-3) |
 
 Which aggregate writes which projections:

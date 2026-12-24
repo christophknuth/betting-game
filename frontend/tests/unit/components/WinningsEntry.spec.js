@@ -91,6 +91,94 @@ describe('WinningsEntry', () => {
     expect(entry.text()).toContain('0,21')
   })
 
+  // --- B-32: imported quotes ---
+
+  const QUOTES = {
+    drawDate: '2026-12-23',
+    fetchedAt: '2026-12-24T11:00:03+00:00',
+    winningClasses: [
+      { winningClass: 1, amountPerRow: 0 },
+      { winningClass: 5, amountPerRow: 198.2 },
+      { winningClass: 8, amountPerRow: 10.9 }
+    ]
+  }
+
+  const mountWithQuotes = (props = {}) =>
+    mount(WinningsEntry, { props: { drawId: 3, winningClasses: ACHIEVED, quotes: QUOTES, ...props } })
+
+  it('fills in the imported quotes and sends nothing by itself', () => {
+    const entry = mountWithQuotes()
+
+    expect(amountFields(entry).map(field => field.element.value)).toEqual(['198,20', '10,90'])
+    expect(entry.text()).toContain('die Bestätigung steht noch aus')
+    // 2 x 198,20 + 1 x 10,90
+    expect(entry.text()).toContain('407,30')
+    expect(submitted(entry)).toBeNull()
+  })
+
+  it('books them per class once they are confirmed', async () => {
+    const entry = mountWithQuotes()
+
+    expect(entry.find('button').text()).toBe('Gewinn bestätigen')
+    await entry.find('form').trigger('submit')
+
+    expect(submitted(entry)).toEqual({
+      winningClasses: [
+        { winningClass: 5, amountPerRow: 198.2 },
+        { winningClass: 8, amountPerRow: 10.9 }
+      ]
+    })
+  })
+
+  it('takes what the administrator changed instead of the quote', async () => {
+    const entry = mountWithQuotes()
+
+    await amountFields(entry)[1].setValue('11,00')
+    await entry.find('form').trigger('submit')
+
+    expect(submitted(entry).winningClasses[1]).toEqual({ winningClass: 8, amountPerRow: 11 })
+  })
+
+  it('fills them in when they arrive after the draw', async () => {
+    const entry = mountWithQuotes({ quotes: null })
+    expect(entry.text()).toContain('Gewinn eintragen')
+
+    await entry.setProps({ quotes: QUOTES })
+
+    expect(amountFields(entry).map(field => field.element.value)).toEqual(['198,20', '10,90'])
+  })
+
+  it('leaves a total somebody has begun to enter alone', async () => {
+    const entry = mountWithQuotes({ quotes: null })
+    await amountFields(entry)[0].setValue('50')
+
+    await entry.setProps({ quotes: QUOTES })
+    await entry.find('form').trigger('submit')
+
+    expect(submitted(entry)).toEqual({ totalAmount: 50 })
+  })
+
+  it('fills in a class that a corrected draw brings along', async () => {
+    const entry = mountWithQuotes({ winningClasses: [ACHIEVED[0]] })
+
+    await entry.setProps({ winningClasses: ACHIEVED })
+
+    expect(amountFields(entry).map(field => field.element.value)).toEqual(['198,20', '10,90'])
+  })
+
+  it('does not hold quotes against winnings that are booked', () => {
+    const entry = mountWithQuotes({ status: 'evaluated' })
+
+    expect(entry.text()).not.toContain('Bestätigung steht noch aus')
+    expect(entry.text()).toContain('Gewinn eintragen')
+  })
+
+  it('suggests nothing where a class the ticket reached was paid nothing', () => {
+    const entry = mountWithQuotes({ winningClasses: [{ winningClass: 1, rowCount: 1, amount: 0 }] })
+
+    expect(entry.text()).not.toContain('Bestätigung steht noch aus')
+  })
+
   // --- B-27: nothing was won ---
 
   it('shows no fields at all where no row reached a class', () => {

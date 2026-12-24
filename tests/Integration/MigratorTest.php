@@ -94,6 +94,19 @@ final class MigratorTest extends IntegrationTestCase
         self::assertContains('draw_days', $this->columnsOf('ticket'));
     }
 
+    /** B-32: the tables a database from before does not have. */
+    public function testTheImportTablesComeWithTheMigrations(): void
+    {
+        $this->db->execute('DROP TABLE draw_import');
+        $this->db->execute('DROP TABLE draw_quote');
+        $this->forgetMigrations();
+
+        $this->migrator->migrate();
+
+        self::assertContains('outcome', $this->columnsOf('draw_import'));
+        self::assertContains('amounts', $this->columnsOf('draw_quote'));
+    }
+
     /**
      * What the participant list did before the migration: `SELECT *` succeeds,
      * the row simply has no `status`, and the code that reads it is what

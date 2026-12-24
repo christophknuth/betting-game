@@ -63,6 +63,38 @@ services:
     networks:
       - betting-game-network
 
+  # B-32: fetches draws and quotes from the lottery company. Switched off unless
+  # LOTTERY_IMPORT=true stands in .env, because it calls somebody else's server.
+  #
+  # Every minute, because half past eight is a point in time; what is due and
+  # whether it was asked for already is in the database, not in this loop.
+  importer:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.php
+    container_name: betting-game-importer
+    init: true
+    restart: unless-stopped
+    volumes:
+      - .:/var/www/html
+    environment:
+      - APP_ENV=development
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_DATABASE=betting_game
+      - DB_USERNAME=root
+      - DB_PASSWORD=secret
+      - LOTTERY_IMPORT=${LOTTERY_IMPORT:-false}
+      - LOTTERY_NUMBERS_AT=${LOTTERY_NUMBERS_AT:-20:30}
+      - LOTTERY_QUOTES_AT=${LOTTERY_QUOTES_AT:-12:00}
+      # The php container does that
+      - MIGRATE_ON_START=0
+    command: ["sh", "-c", "while :; do php bin/import-draws; sleep 60; done"]
+    depends_on:
+      - php
+    networks:
+      - betting-game-network
+
   caddy:
     image: caddy:2.11-alpine
     container_name: betting-game-caddy

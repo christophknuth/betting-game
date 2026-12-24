@@ -91,7 +91,8 @@ abstract class HttpTestCase extends ApplicationTestCase
             'BettingGame\Presentation\Controller\AdminDrawController' => new AdminDrawController(
                 $this->recordDraw(),
                 $this->correctDraw(),
-                $this->recordDrawWinnings()
+                $this->recordDrawWinnings(),
+                $this->getDrawQuotes()
             ),
             'BettingGame\Presentation\Controller\AdminFeeController' => new AdminFeeController(
                 $this->recordFeePayment(),

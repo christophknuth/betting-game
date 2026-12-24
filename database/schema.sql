@@ -15,6 +15,8 @@
 
 -- Drop existing tables (in correct order due to foreign keys)
 DROP TABLE IF EXISTS schema_migration;
+DROP TABLE IF EXISTS draw_quote;
+DROP TABLE IF EXISTS draw_import;
 DROP TABLE IF EXISTS command_log;
 DROP TABLE IF EXISTS projection_state;
 DROP TABLE IF EXISTS event_publisher;
@@ -414,6 +416,28 @@ CREATE TABLE command_log (
     UNIQUE KEY uk_idempotency_key (idempotency_key),
     INDEX idx_status (status),
     INDEX idx_correlation_id (correlation_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- B-32: draws and quotes fetched from the lottery company.
+--
+-- `draw_import` carries the rule that each draw is asked about once: the row is
+-- written before the request, and its key refuses a second one. `draw_quote`
+-- holds what came back until an administrator confirms it. Neither is a read
+-- model - nothing in the event store says what they contain - and both refer to
+-- a draw by its date, because the quotes may be there before the draw is.
+CREATE TABLE draw_import (
+    kind ENUM('numbers', 'quotes') NOT NULL,
+    draw_date DATE NOT NULL,
+    outcome ENUM('asked', 'imported', 'failed') NOT NULL COMMENT 'asked: the run died before it had an answer',
+    failure TEXT NULL COMMENT 'Why nothing came of it',
+    asked_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (kind, draw_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE draw_quote (
+    draw_date DATE PRIMARY KEY,
+    amounts JSON NOT NULL COMMENT 'Winning class -> what one row was paid',
+    fetched_at DATETIME(6) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Which of database/migrations/ this database has seen (see its README.md).

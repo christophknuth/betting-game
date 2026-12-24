@@ -111,7 +111,7 @@ A rejected unique key is a business rule saying no — not a database error.
 
 ## Endpoints
 
-36 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
+37 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
 
 ### Participant — read only
 
@@ -155,6 +155,7 @@ that subject, so no attribute has to be set in the realm by hand.
 | `POST /admin/draws` | B-08 record a draw |
 | `PUT /admin/draws/{drawId}` | B-28 correct a draw, as long as it is not evaluated |
 | `PUT /admin/draws/{drawId}/winnings` | B-09 record the winnings of a draw, B-27 also with `0.00` |
+| `GET /admin/tipp-years/{id}/draw-quotes` | B-32 the imported quotes, which count for nothing until B-09 books them |
 | `GET` / `POST /admin/tipp-years` | B-10 tipp years |
 | `PUT /admin/tipp-years/{id}/status` | B-18 set the status — every transition, but only one running year |
 | `PUT /admin/tipp-years/{id}/successor` | B-19 set or remove the year that follows — `bin/turn-of-year` makes the change (B-20) |
@@ -182,7 +183,7 @@ may look, and nobody can guess the UUID.
 
 `GET /health` — the only endpoint without authentication. A health check behind a token
 cannot tell a load balancer whether the service is running. It is therefore also absent
-from the OpenAPI specification (30 paths, 35 operations).
+from the OpenAPI specification (31 paths, 36 operations).
 
 ## Authentication
 
@@ -259,7 +260,7 @@ A complete run from an empty tipp year to the distribution is in
 
 ## Data model
 
-21 tables in [database/schema.sql](database/schema.sql) — which is read into an **empty**
+23 tables in [database/schema.sql](database/schema.sql) — which is read into an **empty**
 database only. An existing one is brought up to date by
 [database/migrations/](database/migrations/README.md), applied with `bin/migrate` — by hand
 as part of a version switch, and by the container's entrypoint before the server starts.
@@ -274,6 +275,9 @@ as part of a version switch, and by the container's entrypoint before the server
 
 **Operations (2):** `command_log` — command history and idempotency keys; `schema_migration`
 — which migrations this database has seen.
+
+**Import (2):** `draw_import` — which draw was asked about and what came of it; `draw_quote` —
+the published quotes, a suggestion until an administrator books them (B-32).
 
 The `user` table dates from before Keycloak and is no longer written by any projector;
 identities live in the realm.
@@ -342,10 +346,10 @@ the full stack.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 27 files, 294 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 34 files, 393 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 29 files, 302 test methods — domain logic, value objects, JWT, HTTP helpers | none |
+| `tests/Integration` | 35 files, 410 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-687 test methods, which PHPUnit reports as **721 tests** — a data provider counts each of its
+712 test methods, which PHPUnit reports as **768 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite
@@ -354,7 +358,7 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 
 - **PHPStan level 10** on `src`, clean (`phpstan.neon`, `treatPhpDocTypesAsCertain: false`)
 - **PSR-12**, `declare(strict_types=1);` in every file
-- 213 files under `src/`, one class per file
+- 224 files under `src/`, one class per file
 
 ## Dependencies
 

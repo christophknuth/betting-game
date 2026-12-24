@@ -250,6 +250,35 @@ that and says so when a year begins at another time, but nothing enforces it.
   blocks
 - **A run with nothing to do leaves no trace** — 24 entries a day would bury the one that counts
 
+## Importing the draws
+
+| ID | Story | Endpoint | Data model | Status |
+|---|---|---|---|---|
+| **B-32** | As an **administrator** I want the numbers of a draw and its quotes to be fetched for me, so that I only have to check and confirm the winnings instead of typing them in. | `GET /admin/tipp-years/{id}/draw-quotes`, `bin/import-draws` | **Draw**, **DrawQuote**, **DrawImport** | 🟢 switched off by default |
+
+**Acceptance criteria:**
+
+- B-32: the numbers are asked for **once**, at 20:30 on the day of the draw, the quotes **once**, at 12:00 on the day after. German time, both configurable. A run that was missed is made up for, and still asks only once
+- B-32: the numbers go through B-08, so the rows are evaluated at once. The history names `system:draw-import`
+- B-32: **the quotes are stored and book nothing.** The draw stays `drawn`. The interface fills them into the winnings form, and an administrator books them through B-09, changed or as they are. The history then names that administrator
+- B-32: what somebody has entered is neither asked about nor overwritten, and a day no tipp year covers is not asked about
+- B-32: an answer for another day, an incomplete one or none at all records nothing. The log says so, and the numbers and the winnings are entered by hand as before
+- B-32: only an administrator reads the quotes
+
+**What was decided:**
+
+- **The source is Lotto Hessen**, `services.lotto-hessen.de/spielinformationen`. It publishes the
+  last draw only, so one that was missed cannot be fetched later
+- **It is switched off until `LOTTERY_IMPORT=true`.** No terms of use were found for the
+  interface, and its `robots.txt` excludes automated access. Whether it may be used has to be
+  settled with Lotto Hessen first
+- **"Once" is recorded before the request goes out**, in `draw_import`. A crash in between costs
+  that draw its import; asking a stranger's server again and again would be worse
+- **Quotes are no read model.** They stand in no event, and a rebuild leaves them alone: what
+  counts is the figure the administrator confirmed, and that one is in the log
+- **On a Saturday 20:30 is early.** The draw itself is at 20:25, and with one request there is no
+  second try. `LOTTERY_NUMBERS_AT` moves it
+
 ## Cross-cutting
 
 | ID | Story | Implementation | Status |
@@ -430,9 +459,9 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 687 test methods (294 unit, 393 integration), which PHPUnit reports as 721 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 712 test methods (302 unit, 410 integration), which PHPUnit reports as 768 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
-| [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 30 paths, 35 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
+| [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 31 paths, 36 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
 
 ---
@@ -479,6 +508,7 @@ mainly the infrastructure that is usable for the base version, not the domain lo
 | B-18 | `PUT /admin/tipp-years/{id}/status` | `ChangeTippYearStatusHandler` | — |
 | B-19 | `PUT /admin/tipp-years/{id}/successor` | `AssignSuccessorHandler` | — |
 | B-20 | `bin/turn-of-year` | `TurnOfYearHandler` | — |
+| B-32 | `bin/import-draws`, `GET /admin/tipp-years/{id}/draw-quotes` | `RecordDrawHandler` | `GetDrawQuotesHandler` |
 | B-14 | `POST`/`GET /admin/tipp-years/{id}/bet-periods` | `CreateBetPeriodHandler` | `GetBetPeriodsHandler` |
 | B-21 | `POST`/`GET /admin/participants` | `CreateParticipantHandler` | `GetParticipantsHandler` |
 | B-25 | `PUT /admin/participants/{id}`, `…/status` | `RenameParticipantHandler`, `ChangeParticipantStatusHandler` | — |
@@ -590,8 +620,8 @@ one.
 
 ## Tests
 
-687 test methods (294 unit across 27 files, 393 integration across 34 files), which PHPUnit
-reports as 721 tests because a data provider counts each of its data sets. The integration
+712 test methods (302 unit across 29 files, 410 integration across 35 files), which PHPUnit
+reports as 768 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 

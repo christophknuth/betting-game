@@ -35,7 +35,7 @@ abstract class IntegrationTestCase extends TestCase
 
         $database = getenv('DB_DATABASE') ?: 'betting_game_test';
 
-        // Every test truncates all 19 tables, so pointing this suite at the
+        // Every test truncates all tables, so pointing this suite at the
         // development database empties it - silently, and only noticed later
         // when the stack looks freshly installed. The default above is safe;
         // what is not is `docker-compose exec php vendor/bin/phpunit`, because
@@ -100,7 +100,7 @@ abstract class IntegrationTestCase extends TestCase
             'command_log', 'projection_state', 'snapshot', 'event_stream', 'event_store',
             'payout_share', 'payout', 'fee', 'ticket_row_match', 'ticket_draw_result',
             'draw', 'ticket_row', 'ticket', 'bet_row', 'bet_period', 'membership',
-            'tipp_year', 'participant', 'user',
+            'tipp_year', 'participant', 'user', 'draw_import', 'draw_quote',
         ];
 
         $this->db->execute('SET FOREIGN_KEY_CHECKS = 0');

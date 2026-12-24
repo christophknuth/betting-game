@@ -1203,6 +1203,66 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
 
+  /admin/tipp-years/{tippYearId}/draw-quotes:
+    get:
+      tags:
+        - Admin - Draws
+      summary: The imported quotes of a tipp year (B-32)
+      description: |
+        What Lotto Hessen published for the draws of this year, as far as it was imported.
+        **Nothing here is booked.** An administrator confirms a draw's quotes by sending
+        them to `PUT /admin/draws/{drawId}/winnings`.
+
+        An entry belongs to a draw by its date, and can be there before the draw is.
+      operationId: getDrawQuotes
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TippYearIdPath'
+      responses:
+        '200':
+          description: Imported quotes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tippYearId:
+                    type: integer
+                  quotes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        drawDate:
+                          type: string
+                          format: date
+                        fetchedAt:
+                          type: string
+                          format: date-time
+                        winningClasses:
+                          type: array
+                          description: All nine classes
+                          items:
+                            type: object
+                            properties:
+                              winningClass:
+                                type: integer
+                                minimum: 1
+                                maximum: 9
+                              amountPerRow:
+                                type: number
+                                format: float
+                                description: What one row was paid, `0` where nobody won
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
   /admin/tipp-years/{tippYearId}/members:
     post:
       tags:
