@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { loginAs } from './fixtures'
+import { token } from './global-setup'
 
 /**
  * B-15/B-16/B-17 through the real stack: SSO via Keycloak, the admin area
@@ -57,6 +58,15 @@ test.describe('authentication and role gating', () => {
 
     await expect(page).toHaveURL(/\/login$/)
     await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible()
+  })
+
+  test('a token names the account it was issued for (E1-01)', async () => {
+    // A registration is tied to this claim, and since Keycloak 25 it is only there
+    // if the client has the scope `basic`. The PHP tests sign tokens of their own
+    // and cannot tell.
+    const payload = (await token('testuser', 'test123')).split('.')[1]
+
+    expect(JSON.parse(Buffer.from(payload, 'base64url')).sub).toBeTruthy()
   })
 
   test('an anonymous visitor is handed to Keycloak without a page in between', async ({ page }) => {
