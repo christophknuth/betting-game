@@ -713,7 +713,8 @@ docker run --rm -v "$PWD/frontend:/app" -w /app node:24-alpine sh -c "npm instal
 
 | File | Checks |
 |---|---|
-| `auth.spec.js` | A real Keycloak login (B-15) including the hand-over without a page in between, the admin area unreachable for participants (B-17), the crossing into the admin layout and back, logout |
+| `auth.spec.js` | A real Keycloak login (B-15) including the hand-over without a page in between, the admin area unreachable for participants (B-17), the crossing into the admin layout and back, logout. The token names its account, which a registration is tied to |
+| `email-verification.spec.js` | B-33: a new account confirms its address through the mail in Mailpit before it gets in, and the registration page then names that address |
 | `participant-views.spec.js` | B-01, B-03, B-05 with real, seeded data for `testuser` |
 | `payout-correction.spec.js` | B-13/B-29: see who owes something, distribute, correct a draw's winnings with a reason, find the new share and why it is smaller as the participant. Seeds a past year of its own, because a year is only distributed after its last draw |
 | `admin-fee-payment.spec.js` | B-07 as a real write through the interface, not just a read |

@@ -208,9 +208,25 @@ still carry it. What it no longer is, is the only way in.
 ### The e-mail address is taken only if it is verified (B-33)
 
 A registration stores the token's `email`, provided `email_verified` is `true`. Both come from
-the built-in scope `email`. The realm does not verify addresses at the moment
-(`verifyEmail: false`), so accounts people create themselves bring none along until it does. An
-administrator can enter one in the roster.
+the built-in scope `email`.
+
+The realm verifies addresses (`verifyEmail: true`). Whoever creates an account gets a mail, valid
+for a day, and chooses the password after opening its link. Until then nobody gets in, so an
+account without a confirmed address never reaches the application. If the mail server does not
+answer, nobody can create an account; everybody else signs in as usual.
+
+An address changed in Keycloak later does not reach the application. The administrator changes it
+in the roster.
+
+In the development stack the mails end up in Mailpit, <http://localhost:8025>. For production see
+[A realm that sends mails](#a-realm-that-sends-mails).
+
+### `sub` comes from the scope `basic`
+
+Since Keycloak 25 the access token carries `sub` only if the client has the scope `basic`. It was
+missing in the export until 2026-12-27, and every self-registration failed with "Dieses Token weist
+keinen Zugang aus". A realm set up before then needs it added, see the first step
+[below](#a-realm-that-sends-mails).
 
 ### One client scope in the realm export deletes the built-in ones
 
@@ -219,7 +235,7 @@ administrator can enter one in the roster.
 
 If a realm export contains a **top-level `clientScopes` block**, Keycloak reads it as *the
 complete list* of the realm's client scopes — and then does **not** create the built-in ones
-(`profile`, `email`, `roles`, `web-origins`, `acr`).
+(`basic`, `profile`, `email`, `roles`, `web-origins`, `acr`).
 
 This project's export defined exactly one scope (`participant_id`). The consequences:
 
@@ -247,7 +263,7 @@ The actual state can only be inspected on the running instance, not on the expor
 TOKEN=$(curl -s -X POST http://localhost:8090/realms/master/protocol/openid-connect/token \
   -d "grant_type=password&client_id=admin-cli&username=admin&password=admin" | jq -r .access_token)
 
-# Has to contain profile, email, roles, web-origins and acr
+# Has to contain basic, profile, email, roles, web-origins and acr
 curl -s -H "Authorization: Bearer $TOKEN" \
   http://localhost:8090/admin/realms/betting-game/client-scopes | jq -r '.[].name'
 ```
@@ -336,7 +352,8 @@ curl -o /dev/null -w '%{http_code}\n' \
 
 1. Open <http://localhost:8090/admin>, log in `admin` / `admin`
 2. Select the realm `betting-game`
-3. Users → Add User → fill in the form
+3. Users → Add User → fill in the form. Switch on *Email verified* for an address you know to be
+   right, otherwise Keycloak has it confirmed at the first login
 4. Credentials → Set Password
 5. Attributes → create `participant_id` with the matching ID
 6. Role Mappings → assign the role `user` (and `admin` where applicable)
@@ -448,6 +465,31 @@ frontend under `localhost:8090`. If Keycloak is unreachable altogether, the API 
    so in the local Compose stack too
 6. Set `KEYCLOAK_AUDIENCE` as soon as the client's mappers deliver a reliable `aud` — the
    check is deliberately off, because with the wrong value it locks everyone out
+
+### A realm that sends mails
+
+The production stack imports no realm, and a realm that already exists takes nothing from the
+export. Both are set up once in the admin console, in the realm `betting-game`. Keep the order:
+with *Verify email* on and no working mail server, nobody new gets in.
+
+1. *Clients → betting-game-frontend → Client scopes → Add client scope*: `basic`, as *Default*, if
+   it is not in the list. In the client's settings, *Home URL* is the address of the application.
+   It is the way back for somebody who opened the link on their phone.
+2. *Realm settings → Email*: *From* and *From display name*, then host, port, encryption, user and
+   password of the mail server. These are the values from `MAIL_DSN`
+   ([DOCKER.md](DOCKER.md#mails)), but the password as it is, not URL-encoded.
+3. *Test connection* sends a mail to the administrator who is signed in to the console. That account
+   needs an address for it. Carry on once the mail has arrived.
+4. *Realm settings → Localization*: *Internationalization* on, *German* as the only supported and
+   the default locale. Without it the mails are in English. *General → Display name* is what they
+   call the application.
+5. *Realm settings → Tokens*: *User-Initiated Action Lifespan* 1 hour, and under *Override Action
+   Tokens* 1 day for *Email Verification*. The default is five minutes for both, and a mail can take
+   longer than that to arrive.
+6. *Realm settings → Login*: *Verify email* on.
+
+Accounts that already exist and whose address was never verified have to confirm it at their next
+login. Their participants still get no address from that; the administrator enters it in the roster.
 
 ## Further reading
 

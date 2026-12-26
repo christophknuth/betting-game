@@ -187,6 +187,19 @@ and then `docker-compose -f docker-compose.prod.yml up -d`:
 | `MAIL_ADMIN_TO` | who hears of a registration, several separated by commas. Empty: nobody |
 | `PUBLIC_APP_URL` | where a browser finds the application. Empty: the mails carry no links |
 
+With a mail server of your own:
+
+- Use its public name, not `localhost`. Inside a container that is the container itself.
+- Port 587 with `smtp://` and `require_tls=true`, or port 465 with `smtps://`.
+- Its certificate has to be valid for that name and from a known authority such as Let's Encrypt.
+  For one from an authority of your own, add `&verify_peer=0` to `MAIL_DSN`, which then encrypts
+  without checking who answers. Keycloak takes the authority's certificate instead: mount it and
+  name the file in `KC_TRUSTSTORE_PATHS`.
+
+Keycloak sends mails too, to confirm an address and to reset a password, and is not covered by these
+variables. It is set up in its console:
+[KEYCLOAK.md](KEYCLOAK.md#a-realm-that-sends-mails).
+
 The development stack has it on, and nothing gets out: every mail ends up in Mailpit,
 <http://localhost:8025>. `MAIL_ENABLED=false` in `.env` switches it off there.
 
