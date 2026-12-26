@@ -46,6 +46,7 @@ final class AtomicCommandTest extends ApplicationTestCase
     private const TABLES = [
         'event_store', 'event_stream', 'ticket', 'ticket_row', 'fee',
         'draw', 'ticket_draw_result', 'ticket_row_match', 'tipp_year', 'payout', 'payout_share',
+        'notification',
     ];
 
     private int $tippYearId;
@@ -86,6 +87,7 @@ final class AtomicCommandTest extends ApplicationTestCase
             $this->tippYears,
             $this->betRows,
             $this->feesThatFailFor(8),
+            $this->notificationQueue,
             $this->transaction
         );
 

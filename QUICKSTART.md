@@ -15,6 +15,7 @@ curl http://localhost:8080/health          # {"status":"healthy","timestamp":"..
 |---|---|---|
 | API (Caddy) | http://localhost:8080 | bearer token |
 | PHPMyAdmin | http://localhost:8081 | root / secret |
+| Mailpit | http://localhost:8025 | shows every mail the stack sends |
 | Keycloak | http://localhost:8090 | admin console `/admin`, admin / admin |
 | MariaDB | localhost:3306 | root / secret, DB `betting_game` |
 

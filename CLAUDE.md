@@ -79,9 +79,9 @@ The frontend has its own suites (Vitest, Playwright) — see [FRONTEND.md](FRONT
 - **Comments explain the why.** The existing code is written that way throughout; see
   AGENTS.md section 6. Comment new code in the same tone, do not restate the signature.
 - **Language:** everything that lands in the repository is written in English — code,
-  comments, documentation and commit messages. The one exception is the frontend's
-  user-facing text (labels, messages, `de-DE` date and currency formatting), which stays
-  German because that is the language of the syndicate using it.
+  comments, documentation and commit messages. The one exception is user-facing text, the
+  frontend's and that of the mails (labels, messages, `de-DE` date and currency formatting),
+  which stays German because that is the language of the syndicate using it.
 - **Tests that skip themselves.** Without a reachable MariaDB the integration suite reports
   "skipped", not "failed". Green output without a database proves nothing about persistence —
   say so when reporting.

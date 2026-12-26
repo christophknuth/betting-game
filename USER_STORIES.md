@@ -167,6 +167,7 @@ in this order.
 | **B-21** | As an **administrator** I want to create a participant and see the existing ones, so that I can add them to a tipp year. | `POST`/`GET /admin/participants` | **Participant** | 🟢 |
 | **B-25** | As an **administrator** I want to correct a participant's name and record that somebody no longer plays, so that the roster matches the syndicate without losing what has been booked. | `PUT /admin/participants/{id}`, `PUT /admin/participants/{id}/status` | **Participant** | 🟢 |
 | **B-33** | As an **administrator** I want to keep the e-mail address of a participant, so that they can be written to. | `PUT /admin/participants/{id}/email` | **ParticipantContact** | 🟢 |
+| **B-34** | As an **administrator** I want a mail to go out when somebody registers, is accepted or has a new fee, so that nobody has to look into the application to learn of it. | no endpoint — with the command that causes it, and `bin/run-due` | **Notification** | 🟢 switched off by default |
 
 **Acceptance criteria:**
 
@@ -220,7 +221,12 @@ in this order.
 - B-33: **no address means no mail.** Removing it is how somebody opts out
 - B-33: **the address stands in no event**, in no command log and in no answer but the administrator's roster. The event log cannot forget, and an address has to be gone once it is removed. The history of commands still says who changed the address of whom, and when
 - B-33: a rebuild of the read models leaves the addresses alone
-- B-33: nothing is sent yet. This is where the notifications will get their addresses from
+- B-34: three occasions. A **registration** (E1-01) is announced to the administrators, its **approval** to the participant, and a **fee** (B-12) to everybody on the ticket who has an address, with their own amount and the day it is due. A refused registration, somebody set active again and a corrected ticket cause none
+- B-34: the mail goes out right after the command has been answered. Whoever hands in a ticket does not wait for a mail server, and a mail that fails changes nothing about the ticket
+- B-34: **what did not get through is tried again** with the next mail and with every run of the clock, at the latest the next night. After five attempts it is given up, and the log says so — without the address
+- B-34: a mail says what is true when it goes out. A fee paid in the meantime, a registration already decided and an address removed since then mean that it is not sent
+- B-34: a mail goes out once, also when two runs meet, and a rebuild of the read models sends nothing again
+- B-34: it is **switched off until `MAIL_ENABLED=true`**. While it is off nothing is kept, so switching it on sends nothing about the past
 
 ## Turn of the year
 
@@ -317,7 +323,7 @@ Everything that gives participants write access to their own data.
 | **E1-04** | Request to join the next tipp year | `POST /tipp-years/{id}/join-requests` | 🔵 |
 | **E1-05** | Declare leaving at the end of the year | `POST /tipp-years/{id}/leave-requests` | 🔵 |
 | **E1-06** | Report a payment oneself | `POST /participants/{id}/fees/{feeId}/payment` | 🔵 |
-| **E1-07** | Be notified about due fees, evaluated draws and the distribution | `GET .../notifications`, SSE stream | 🔵 |
+| **E1-07** | Be notified inside the application about due fees, evaluated draws and the distribution (new fees by mail are B-34) | `GET .../notifications`, SSE stream | 🔵 |
 | **E1-08** | Find and inspect open syndicates | `GET /tipp-years` | 🔵 |
 | **E1-09** | Export one's own data and demand deletion (GDPR) | `GET .../data-export`, `DELETE /participants/{id}` | 🔵 |
 
@@ -469,7 +475,7 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 736 test methods (311 unit, 425 integration), which PHPUnit reports as 809 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 751 test methods (311 unit, 440 integration), which PHPUnit reports as 824 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
 | [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 32 paths, 37 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
@@ -480,7 +486,7 @@ model.
 
 | Stage | Stories | Done |
 |---|---|---|
-| Base | 32 | **32** — all |
+| Base | 33 | **33** — all |
 | E1 | 9 | 1 — E1-01 (self-registration) |
 | E2 | 7 | partly present, but no longer routed |
 | Operations | 4 | **4** — all |
@@ -523,6 +529,7 @@ mainly the infrastructure that is usable for the base version, not the domain lo
 | B-21 | `POST`/`GET /admin/participants` | `CreateParticipantHandler` | `GetParticipantsHandler` |
 | B-25 | `PUT /admin/participants/{id}`, `…/status` | `RenameParticipantHandler`, `ChangeParticipantStatusHandler` | — |
 | B-33 | `PUT /admin/participants/{id}/email` | `SetParticipantEmailHandler`, `RegisterParticipantHandler` | `GetParticipantsHandler` |
+| B-34 | `bin/run-due` | `RegisterParticipantHandler`, `ChangeParticipantStatusHandler`, `SubmitTicketHandler` | — |
 
 Handlers return a `CommandResult` respectively a `QueryResult`; commands answer with `202`,
 queries with `200`. The response's `commandId` is by now the primary key in `command_log`
@@ -631,8 +638,8 @@ one.
 
 ## Tests
 
-736 test methods (311 unit across 30 files, 425 integration across 36 files), which PHPUnit
-reports as 809 tests because a data provider counts each of its data sets. The integration
+751 test methods (311 unit across 30 files, 440 integration across 37 files), which PHPUnit
+reports as 824 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 

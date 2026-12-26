@@ -9,9 +9,10 @@ The application uses a modern, high-performance Docker stack:
 | Service | Image | Port | Description |
 |---------|-------|------|-------------|
 | **PHP** | `php:8.4-fpm-alpine` (built from `docker/Dockerfile.php`) | 9000 (internal) | PHP-FPM with OPcache optimization |
-| **Clock** | the same as PHP | — | Runs `bin/run-due` when something may be due: the turn of the year (B-20) and the draw import (B-32, switched off by default) |
+| **Clock** | the same as PHP | — | Runs `bin/run-due` when something may be due: the turn of the year (B-20), the draw import (B-32, switched off by default) and the mails that did not get through (B-34) |
 | **Caddy** | `caddy:2.11-alpine` | 8080, 8443 | Modern web server with auto-HTTPS |
 | **MariaDB** | `mariadb:11.4` | 3306 | Latest stable database |
+| **Mailpit** | `axllent/mailpit:v1.35` | 8025 | Takes every mail the application sends and shows it instead of delivering it |
 | **PHPMyAdmin** | `phpmyadmin:latest` | 8081 | Database management UI |
 | **Frontend** | built from `frontend/Dockerfile` (Node 24 build, nginx) | 3000 | Vue 3 SPA for the lottery endpoints |
 | **Keycloak** | `quay.io/keycloak/keycloak:26.7` | 8090 | OAuth2/OIDC identity provider |
@@ -123,15 +124,17 @@ authenticated route fail as a 500 later.
 ### What the clock does
 
 The `clock` service does what nobody is there to ask for: it ends an expired tipp year and starts
-its successor (B-20), and it imports the draws (B-32). It is the application's image once more,
-with a loop in place of the server. `bin/run-due` does what is due, then the container sleeps until
-the next appointment. German time, whatever zone the container runs in:
+its successor (B-20), imports the draws (B-32), and with every run sends the mails that did not get
+through before (B-34). It is the application's image once more, with a loop in place of the server.
+`bin/run-due` does what is due, then the container sleeps until the next appointment. German time,
+whatever zone the container runs in:
 
 | When | What |
 |---|---|
 | every night at 00:05 | the turn of the year |
 | Wednesday and Saturday, 20:30 | the numbers, with the import switched on |
 | Thursday and Sunday, 12:00 | the quotes, with the import switched on |
+| with each of these | the mails that are still waiting, with mails switched on |
 
 ```bash
 docker-compose logs clock                         # what the last runs did, and when the next one is
@@ -169,6 +172,36 @@ docker-compose logs clock                          # what was fetched, and what 
 
 What could not be fetched is entered by hand. The table `draw_import` says what was asked and
 what came of it.
+
+### Mails
+
+The application writes to the administrators when somebody registers, and to a participant when they
+are accepted and when they have a new fee (B-34). **In production it is switched off.** In `.env`,
+and then `docker-compose -f docker-compose.prod.yml up -d`:
+
+| Variable | |
+|---|---|
+| `MAIL_ENABLED` | `true` switches it on. What happened before is not made up for |
+| `MAIL_DSN` | the mail server, `smtp://user:password@smtp.example.com:587?require_tls=true`. Special characters URL-encoded |
+| `MAIL_FROM` | the sender. The server has to be allowed to send for its domain (SPF, DKIM), or the mails end up as spam |
+| `MAIL_ADMIN_TO` | who hears of a registration, several separated by commas. Empty: nobody |
+| `PUBLIC_APP_URL` | where a browser finds the application. Empty: the mails carry no links |
+
+The development stack has it on, and nothing gets out: every mail ends up in Mailpit,
+<http://localhost:8025>. `MAIL_ENABLED=false` in `.env` switches it off there.
+
+A mail that fails is tried again with the next one, and whenever the clock runs, at the latest the
+next night. After five attempts it is given up. Both are in the log, as `Mail not sent` and `Mail
+given up`. Once the cause is gone:
+
+```bash
+docker-compose restart clock                       # send what is waiting now
+```
+
+```sql
+-- those given up as well, before the restart
+UPDATE notification SET status = 'waiting', attempts = 0 WHERE status = 'failed';
+```
 
 ### Schema changes
 

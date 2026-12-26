@@ -25,6 +25,16 @@ final class ParticipantContactRepository implements ParticipantContactRepository
         return $emails;
     }
 
+    public function emailOf(int $participantId): ?EmailAddress
+    {
+        $row = $this->db->fetchOne(
+            'SELECT email FROM participant_contact WHERE participant_id = ?',
+            [$participantId]
+        );
+
+        return $row === null ? null : new EmailAddress(Row::string($row, 'email'));
+    }
+
     public function saveEmail(int $participantId, ?EmailAddress $email): void
     {
         // The row goes, rather than staying with an empty address: what is left

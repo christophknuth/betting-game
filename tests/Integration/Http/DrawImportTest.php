@@ -11,6 +11,7 @@ use BettingGame\Application\Import\LotteryResultsException;
 use BettingGame\Application\Import\PublishedDraw;
 use BettingGame\Application\Import\PublishedQuotes;
 use BettingGame\Domain\Repository\TippYearRepositoryInterface;
+use BettingGame\Domain\ValueObject\EmailAddress;
 use BettingGame\Domain\ValueObject\LottoNumbers;
 use BettingGame\Domain\ValueObject\Superzahl;
 use BettingGame\Infrastructure\Projection\TippYearProjector;
@@ -76,6 +77,9 @@ final class DrawImportTest extends HttpTestCase
             'drawDays' => 'both',
             'superzahl' => 5,
         ]));
+
+        // B-34: as the request would. The fee is no concern of the runs below.
+        $this->kernel->terminate();
     }
 
     // --- The numbers ---
@@ -314,6 +318,26 @@ final class DrawImportTest extends HttpTestCase
         self::assertSame([8, 16, 33, 36, 37, 45], $this->draw()['numbers']);
     }
 
+    /** B-34: nor does that keep the mails that are still waiting. */
+    public function testAMailThatDidNotGetThroughIsSentEvenIfTheTurnOfTheYearFails(): void
+    {
+        $this->givenParticipant(8, 'Bernd');
+        $this->contacts->saveEmail(8, new EmailAddress('bernd@example.org'));
+        $this->notificationQueue->registrationApproved(8);
+        $broken = self::createStub(TippYearRepositoryInterface::class);
+        $broken->method('findRunning')->willThrowException(new RuntimeException('Broken'));
+
+        try {
+            $this->clock($broken, null);
+            self::fail('The failure has to reach the service, or it does not try again');
+        } catch (RuntimeException $e) {
+            self::assertSame('Broken', $e->getMessage());
+        }
+
+        self::assertSame(['bernd@example.org'], $this->mailer->recipients());
+        self::assertSame(['Nothing to do'], $this->clock($this->tippYears, null), 'and only once');
+    }
+
     // --- Helpers ---
 
     /** @return list<string> */
@@ -335,7 +359,8 @@ final class DrawImportTest extends HttpTestCase
                 new ErrorMapper(true),
                 new Logger('test', [$this->logRecords])
             ),
-            $imports
+            $imports,
+            $this->sendNotifications(new Logger('test', [$this->logRecords]))
         ))->run(new DateTimeImmutable(self::EVENING), static function (string $message) use (&$said): void {
             $said[] = $message;
         });

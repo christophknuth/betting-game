@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace BettingGame\Presentation\Http;
 
 use BettingGame\Application\Command\CommandContext;
+use BettingGame\Application\Notification\NotificationQueue;
+use BettingGame\Application\Notification\SendNotifications;
 use BettingGame\Domain\Repository\CommandLogRepositoryInterface;
 use BettingGame\Domain\Repository\ParticipantRepositoryInterface;
 use BettingGame\Infrastructure\Auth\AuthMiddleware;
@@ -36,6 +38,7 @@ final class Kernel
         private CommandLogRepositoryInterface $commandLog,
         private ParticipantRepositoryInterface $participants,
         private CommandContext $context,
+        private NotificationQueue $notifications,
         private LoggerInterface $logger
     ) {
     }
@@ -62,6 +65,36 @@ final class Kernel
         }
 
         return Translator::localise($response, $language);
+    }
+
+    /**
+     * What is left to do once the caller has their answer: the mails their
+     * command gave rise to (B-34).
+     *
+     * Not before, because a mail server takes its time, and what it answers
+     * changes nothing about the command. A mail that fails stays waiting, so
+     * nothing here may become an error of the request.
+     *
+     * The sender comes out of the container only when it is needed, which most
+     * requests never do.
+     */
+    public function terminate(): void
+    {
+        if (!$this->notifications->wasUsed()) {
+            return;
+        }
+
+        try {
+            $sender = $this->container->get(SendNotifications::class);
+            assert($sender instanceof SendNotifications);
+
+            $sender->run();
+        } catch (Throwable $e) {
+            $this->logger->error('Mails could not be sent', [
+                'reason' => $e->getMessage(),
+                'exception' => $e::class,
+            ]);
+        }
     }
 
     /**

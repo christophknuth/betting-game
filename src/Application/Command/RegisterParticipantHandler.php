@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BettingGame\Application\Command;
 
+use BettingGame\Application\Notification\NotificationQueue;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use BettingGame\Domain\Model\Participant;
 use BettingGame\Domain\Repository\ParticipantContactRepositoryInterface;
@@ -32,6 +33,7 @@ final class RegisterParticipantHandler
     public function __construct(
         private ParticipantRepositoryInterface $participants,
         private ParticipantContactRepositoryInterface $contacts,
+        private NotificationQueue $notifications,
         private Transaction $transaction
     ) {
     }
@@ -59,6 +61,7 @@ final class RegisterParticipantHandler
         $this->transaction->run(function () use ($participant, $command): void {
             $this->participants->save($participant);
             $this->contacts->saveEmail($participant->id(), EmailAddress::tryFrom($command->verifiedEmail));
+            $this->notifications->registrationReceived($participant->id());
         });
 
         return CommandResult::accepted(

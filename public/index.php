@@ -32,3 +32,13 @@ if (!$kernel instanceof Kernel) {
 }
 
 $kernel->handle(Request::fromGlobals())->send();
+
+// Closes the connection, so that nobody waits for what follows. Both servers
+// have it, PHP-FPM and FrankenPHP.
+if (function_exists('fastcgi_finish_request')) {
+    fastcgi_finish_request();
+}
+
+// A mail to everybody on a ticket can take longer than a request may
+set_time_limit(300);
+$kernel->terminate();

@@ -261,7 +261,7 @@ A complete run from an empty tipp year to the distribution is in
 
 ## Data model
 
-24 tables in [database/schema.sql](database/schema.sql) — which is read into an **empty**
+25 tables in [database/schema.sql](database/schema.sql) — which is read into an **empty**
 database only. An existing one is brought up to date by
 [database/migrations/](database/migrations/README.md), applied with `bin/migrate` — by hand
 as part of a version switch, and by the container's entrypoint before the server starts.
@@ -283,6 +283,9 @@ the published quotes, a suggestion until an administrator books them (B-32).
 **Contacts (1):** `participant_contact` — e-mail addresses (B-33). They stand in no event, so that
 they can be erased, and a rebuild does not touch them.
 
+**Mails (1):** `notification` — which mails are waiting and which are done with (B-34), without their
+text or address.
+
 The `user` table dates from before Keycloak and is no longer written by any projector;
 identities live in the realm.
 
@@ -300,6 +303,7 @@ curl http://localhost:8080/health
 |---|---|---|
 | API (Caddy) | http://localhost:8080 | bearer token |
 | PHPMyAdmin | http://localhost:8081 | root / secret |
+| Mailpit | http://localhost:8025 | shows every mail the stack sends |
 | Keycloak | http://localhost:8090 | admin console `/admin`, admin / admin |
 | MariaDB | localhost:3306 | root / secret, DB `betting_game` |
 | Frontend (Vue SPA) | http://localhost:3000 | login through Keycloak, see [FRONTEND.md](FRONTEND.md) |
@@ -351,9 +355,9 @@ the full stack.
 | Suite | Scope | Prerequisite |
 |---|---|---|
 | `tests/Unit` | 30 files, 311 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 36 files, 425 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Integration` | 37 files, 440 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-736 test methods, which PHPUnit reports as **809 tests** — a data provider counts each of its
+751 test methods, which PHPUnit reports as **824 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite
@@ -362,11 +366,11 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 
 - **PHPStan level 10** on `src`, clean (`phpstan.neon`, `treatPhpDocTypesAsCertain: false`)
 - **PSR-12**, `declare(strict_types=1);` in every file
-- 231 files under `src/`, one class per file
+- 240 files under `src/`, one class per file
 
 ## Dependencies
 
-**Production** — seven packages, no framework:
+**Production** — eight packages, no framework:
 
 | Package | Purpose |
 |---|---|
@@ -374,6 +378,7 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 | `php-di/php-di: ^7.0` | DI container, compiled in production |
 | `ramsey/uuid: ^4.7` | command IDs |
 | `monolog/monolog: ^3.5` | PSR-3 implementation |
+| `symfony/mailer: ^8.2` | sends the mails (B-34) |
 | `psr/log`, `psr/container`, `psr/simple-cache` | interface packages |
 
 Plus `ext-pdo` and `ext-json`. **Development:** `phpunit/phpunit: ^11.0`,

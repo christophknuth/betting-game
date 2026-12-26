@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BettingGame\Application\Command;
 
+use BettingGame\Application\Notification\NotificationQueue;
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use BettingGame\Domain\Exception\EntityNotFoundException;
 use BettingGame\Domain\Model\Fee;
@@ -34,6 +35,7 @@ final class SubmitTicketHandler
         private TippYearRepositoryInterface $tippYears,
         private BetRowRepositoryInterface $betRows,
         private FeeRepositoryInterface $fees,
+        private NotificationQueue $notifications,
         private Transaction $transaction
     ) {
     }
@@ -127,13 +129,15 @@ final class SubmitTicketHandler
         $shares = $ticket->feeShares();
 
         foreach (array_values($ticket->participantIds()) as $index => $participantId) {
-            $this->fees->save(Fee::charge(
+            $fee = Fee::charge(
                 $this->fees->nextIdentity(),
                 $participantId,
                 $ticket->id(),
                 $shares[$index],
                 $dueDate
-            ));
+            );
+            $this->fees->save($fee);
+            $this->notifications->feeCharged($fee->id());
         }
     }
 }

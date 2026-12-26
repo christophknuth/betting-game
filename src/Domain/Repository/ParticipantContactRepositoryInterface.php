@@ -20,6 +20,8 @@ interface ParticipantContactRepositoryInterface
     /** @return array<int, string> participant id => address, only those that have one */
     public function emails(): array;
 
+    public function emailOf(int $participantId): ?EmailAddress;
+
     /** @param EmailAddress|null $email null removes the one there is */
     public function saveEmail(int $participantId, ?EmailAddress $email): void;
 }

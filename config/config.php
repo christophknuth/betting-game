@@ -107,6 +107,19 @@ return [
         'quotes_at' => $env('LOTTERY_QUOTES_AT', '12:00'),
     ],
 
+    // B-34: mails. Off unless it is asked for, and while it is off nothing is kept
+    // to be sent later either.
+    'mail' => [
+        'enabled' => $flag($env('MAIL_ENABLED'), false),
+        'dsn' => $env('MAIL_DSN'),
+        'from' => $env('MAIL_FROM'),
+        // Who hears of a registration; several separated by commas
+        'administrators' => $env('MAIL_ADMIN_TO'),
+    ],
+
+    // Where a browser finds the application, for the links in a mail
+    'app_url' => $env('PUBLIC_APP_URL'),
+
     // There is deliberately no JWT secret here. Tokens are signed by Keycloak
     // with RS256 and verified against its published public key; a shared secret
     // would only invite an HS256 path, and an application that accepts both is
