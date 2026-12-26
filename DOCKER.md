@@ -53,7 +53,9 @@ Everything above describes the **development** stack: three containers for the
 application, the repository bind-mounted so edits are live, passwords everyone knows.
 Production is a different shape — **one image**, built from
 [`Dockerfile`](Dockerfile) and run by
-[`docker-compose.prod.yml`](docker-compose.prod.yml).
+[`docker-compose.prod.yml`](docker-compose.prod.yml), next to its database. **Keycloak is not part
+of it**: production uses a server of its own, and [KEYCLOAK.md](KEYCLOAK.md#production) says what its
+realm needs.
 
 ```bash
 cp .env.production.example .env      # fill in every value
@@ -103,7 +105,7 @@ environment at every start, and the SPA reads that before falling back to what w
 | Variable | What it configures |
 |---|---|
 | `KEYCLOAK_PUBLIC_URL` | The URL the **browser** uses. Also the basis of `KEYCLOAK_ISSUER` |
-| `KEYCLOAK_URL` | The URL the **API** uses internally to fetch the JWKS |
+| `KEYCLOAK_URL` | The URL the **API** fetches the JWKS from. In production the public one, unless `.env` names another |
 | `KEYCLOAK_ISSUER` | Compared verbatim against the token's `iss` — the public one, never the internal one |
 | `KEYCLOAK_REALM`, `KEYCLOAK_FRONTEND_CLIENT_ID` | Passed to both |
 | `DB_*` | The database |
@@ -193,8 +195,8 @@ With a mail server of your own:
 - Port 587 with `smtp://` and `require_tls=true`, or port 465 with `smtps://`.
 - Its certificate has to be valid for that name and from a known authority such as Let's Encrypt.
   For one from an authority of your own, add `&verify_peer=0` to `MAIL_DSN`, which then encrypts
-  without checking who answers. Keycloak takes the authority's certificate instead: mount it and
-  name the file in `KC_TRUSTSTORE_PATHS`.
+  without checking who answers. Keycloak takes the authority's certificate instead: name the file in
+  its option `truststore-paths`.
 
 Keycloak sends mails too, to confirm an address and to reset a password, and is not covered by these
 variables. It is set up in its console:

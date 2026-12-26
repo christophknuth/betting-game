@@ -6,6 +6,18 @@ what was changed when, and why.
 
 ---
 
+## The production stack brings no Keycloak (2026-12-27)
+
+`docker-compose.prod.yml` came with a Keycloak and fetched the signing keys from that one alone, so a
+server of one's own could not be used. Both services are gone. `PUBLIC_KEYCLOAK_URL` names the
+server, and `KEYCLOAK_URL` another way to it where the container needs one.
+
+Whoever did run the bundled one: its data is still in the volume
+`betting-game-prod_keycloak_db_data`, and nothing here deletes it. The development stack keeps its
+Keycloak.
+
+---
+
 ## Keycloak confirms addresses, and self-registration works (2026-12-27)
 
 The realm verifies the address of a new account by mail, in German, and a registration then brings it
