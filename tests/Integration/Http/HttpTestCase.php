@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BettingGame\Tests\Integration\Http;
 
+use BettingGame\Application\Notification\SendNotifications;
 use BettingGame\Application\Query\GetAuditTrailHandler;
 use BettingGame\Application\Query\GetCommandStatusHandler;
 use BettingGame\Infrastructure\Auth\AuthMiddleware;
@@ -121,7 +122,10 @@ abstract class HttpTestCase extends ApplicationTestCase
             ),
         ];
 
-        $container = new class ($controllers) implements ContainerInterface {
+        $logger = new Logger('test', [$this->logRecords]);
+        $services = $controllers + [SendNotifications::class => $this->sendNotifications($logger)];
+
+        $container = new class ($services) implements ContainerInterface {
             /** @param array<string, object> $services */
             public function __construct(private array $services)
             {
@@ -154,11 +158,12 @@ abstract class HttpTestCase extends ApplicationTestCase
             // through the account it names.
             $this->participants,
             $this->commandContext,
+            $this->notificationQueue,
             // Captured rather than silenced: what the kernel logs about a
             // command is now the only record of it outside the database, since
             // the interface stopped printing command ids. CommandLoggingTest
             // asserts on exactly these records.
-            new Logger('test', [$this->logRecords])
+            $logger
         );
     }
 

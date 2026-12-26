@@ -43,6 +43,10 @@ use BettingGame\Application\Query\GetPayoutShareHandler;
 use BettingGame\Application\Query\GetPeriodBetRowsHandler;
 use BettingGame\Application\Query\GetTicketsHandler;
 use BettingGame\Application\Query\GetTippYearsHandler;
+use BettingGame\Application\Notification\ComposeMail;
+use BettingGame\Application\Notification\MailSettings;
+use BettingGame\Application\Notification\NotificationQueue;
+use BettingGame\Application\Notification\SendNotifications;
 use BettingGame\Application\Projection\ProjectionManager;
 use BettingGame\Domain\Model\Draw;
 use BettingGame\Domain\ValueObject\TippYearStatus;
@@ -52,6 +56,7 @@ use BettingGame\Infrastructure\Persistence\CommandLogRepository;
 use BettingGame\Infrastructure\Persistence\DrawImportRepository;
 use BettingGame\Infrastructure\Persistence\DrawRepository;
 use BettingGame\Infrastructure\Persistence\FeeRepository;
+use BettingGame\Infrastructure\Persistence\NotificationRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantContactRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantRepository;
 use BettingGame\Infrastructure\Persistence\PdoTransaction;
@@ -66,6 +71,8 @@ use BettingGame\Infrastructure\Projection\ParticipantProjector;
 use BettingGame\Infrastructure\Projection\TicketProjector;
 use BettingGame\Infrastructure\Projection\TippYearProjector;
 use BettingGame\Tests\Integration\IntegrationTestCase;
+use BettingGame\Tests\Support\RecordingMailer;
+use Psr\Log\LoggerInterface;
 
 /**
  * Handlers wired to real repositories against a real database.
@@ -86,6 +93,9 @@ abstract class ApplicationTestCase extends IntegrationTestCase
     protected FeeRepository $fees;
     protected ParticipantRepository $participants;
     protected ParticipantContactRepository $contacts;
+    protected NotificationRepository $notifications;
+    protected NotificationQueue $notificationQueue;
+    protected RecordingMailer $mailer;
     protected CommandLogRepository $commandLog;
     protected ProjectionStateRepository $projectionState;
     protected PdoTransaction $transaction;
@@ -106,6 +116,9 @@ abstract class ApplicationTestCase extends IntegrationTestCase
         $this->fees = new FeeRepository($this->db, $this->eventStore, $this->projectionState);
         $this->participants = new ParticipantRepository($this->db, $this->eventStore, $this->projectionState);
         $this->contacts = new ParticipantContactRepository($this->db);
+        $this->notifications = new NotificationRepository($this->db);
+        $this->notificationQueue = new NotificationQueue($this->notifications, true);
+        $this->mailer = new RecordingMailer();
         $this->commandLog = new CommandLogRepository($this->db);
         $this->drawImports = new DrawImportRepository($this->db);
         $this->transaction = new PdoTransaction($this->db);
@@ -156,7 +169,12 @@ abstract class ApplicationTestCase extends IntegrationTestCase
 
     protected function registerParticipant(): RegisterParticipantHandler
     {
-        return new RegisterParticipantHandler($this->participants, $this->contacts, $this->transaction);
+        return new RegisterParticipantHandler(
+            $this->participants,
+            $this->contacts,
+            $this->notificationQueue,
+            $this->transaction
+        );
     }
 
     protected function setParticipantEmail(): SetParticipantEmailHandler
@@ -166,7 +184,23 @@ abstract class ApplicationTestCase extends IntegrationTestCase
 
     protected function changeParticipantStatus(): ChangeParticipantStatusHandler
     {
-        return new ChangeParticipantStatusHandler($this->participants);
+        return new ChangeParticipantStatusHandler($this->participants, $this->notificationQueue, $this->transaction);
+    }
+
+    protected function sendNotifications(LoggerInterface $logger): SendNotifications
+    {
+        return new SendNotifications(
+            $this->notifications,
+            new ComposeMail(
+                $this->participants,
+                $this->contacts,
+                $this->fees,
+                $this->tickets,
+                new MailSettings('kassenwart@example.org, vertretung@example.org', 'https://lotto.example.org/')
+            ),
+            $this->mailer,
+            $logger
+        );
     }
 
     protected function assignBetRow(): AssignBetRowHandler
@@ -181,6 +215,7 @@ abstract class ApplicationTestCase extends IntegrationTestCase
             $this->tippYears,
             $this->betRows,
             $this->fees,
+            $this->notificationQueue,
             $this->transaction
         );
     }

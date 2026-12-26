@@ -8,6 +8,11 @@ use BettingGame\Application\Clock\Timetable;
 use BettingGame\Application\Command;
 use BettingGame\Application\Import\ImportSchedule;
 use BettingGame\Application\Import\LotteryResults;
+use BettingGame\Application\Notification\ComposeMail;
+use BettingGame\Application\Notification\Mailer;
+use BettingGame\Application\Notification\MailSettings;
+use BettingGame\Application\Notification\NotificationQueue;
+use BettingGame\Application\Notification\SendNotifications;
 use BettingGame\Application\Projection\ProjectionManager;
 use BettingGame\Application\Query;
 use BettingGame\Domain\Repository\CommandLogRepositoryInterface;
@@ -18,6 +23,7 @@ use BettingGame\Domain\Repository\DrawImportRepositoryInterface;
 use BettingGame\Domain\Repository\DrawRepositoryInterface;
 use BettingGame\Domain\Repository\EventStoreInterface;
 use BettingGame\Domain\Repository\FeeRepositoryInterface;
+use BettingGame\Domain\Repository\NotificationRepositoryInterface;
 use BettingGame\Domain\Repository\ParticipantContactRepositoryInterface;
 use BettingGame\Domain\Repository\ParticipantRepositoryInterface;
 use BettingGame\Domain\Repository\TicketRepositoryInterface;
@@ -34,6 +40,7 @@ use BettingGame\Infrastructure\Config\Config;
 use BettingGame\Infrastructure\EventStore\PdoEventStore;
 use BettingGame\Infrastructure\Logging\LoggerFactory;
 use BettingGame\Infrastructure\Lottery\LottoHessen;
+use BettingGame\Infrastructure\Mail\SmtpMailer;
 use BettingGame\Infrastructure\Persistence\BetPeriodRepository;
 use BettingGame\Infrastructure\Persistence\BetRowRepository;
 use BettingGame\Infrastructure\Persistence\CommandLogRepository;
@@ -44,6 +51,7 @@ use BettingGame\Infrastructure\Projection;
 use BettingGame\Infrastructure\Persistence\DrawImportRepository;
 use BettingGame\Infrastructure\Persistence\DrawRepository;
 use BettingGame\Infrastructure\Persistence\FeeRepository;
+use BettingGame\Infrastructure\Persistence\NotificationRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantContactRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantRepository;
 use BettingGame\Infrastructure\Persistence\TicketRepository;
@@ -234,6 +242,7 @@ final class Container
             DrawImportRepositoryInterface::class => \DI\autowire(DrawImportRepository::class),
             FeeRepositoryInterface::class => \DI\autowire(FeeRepository::class),
             CommandLogRepositoryInterface::class => \DI\autowire(CommandLogRepository::class),
+            NotificationRepositoryInterface::class => \DI\autowire(NotificationRepository::class),
             ProjectionStateRepositoryInterface::class => \DI\autowire(ProjectionStateRepository::class),
 
             // Projections (OPS-04). The manager takes every projector, so a new
@@ -354,6 +363,35 @@ final class Container
                 );
             },
 
+            // B-34: mails. The handlers and the Kernel share one queue, which is
+            // how the Kernel learns that a command left something to send.
+            NotificationQueue::class => static function (PsrContainerInterface $c): NotificationQueue {
+                $settings = $c->get(Config::class);
+                assert($settings instanceof Config);
+
+                $notifications = $c->get(NotificationRepositoryInterface::class);
+                assert($notifications instanceof NotificationRepositoryInterface);
+
+                return new NotificationQueue($notifications, $settings->bool('mail.enabled'));
+            },
+            MailSettings::class => static function (PsrContainerInterface $c): MailSettings {
+                $settings = $c->get(Config::class);
+                assert($settings instanceof Config);
+
+                return new MailSettings(
+                    $settings->string('mail.administrators'),
+                    $settings->nullableString('app_url')
+                );
+            },
+            ComposeMail::class => \DI\autowire(),
+            Mailer::class => static function (PsrContainerInterface $c): Mailer {
+                $settings = $c->get(Config::class);
+                assert($settings instanceof Config);
+
+                return new SmtpMailer($settings->string('mail.dsn'), $settings->string('mail.from'));
+            },
+            SendNotifications::class => \DI\autowire(),
+
             // The clock's ways in (B-20, B-32), beside HTTP's
             TurnOfYearRun::class => \DI\autowire(),
             DrawImportRun::class => \DI\autowire(),
@@ -380,7 +418,10 @@ final class Container
                 $imports = $settings->bool('lottery.import') ? $c->get(DrawImportRun::class) : null;
                 assert($imports === null || $imports instanceof DrawImportRun);
 
-                return new ClockRun($turnOfYear, $imports);
+                $mails = $settings->bool('mail.enabled') ? $c->get(SendNotifications::class) : null;
+                assert($mails === null || $mails instanceof SendNotifications);
+
+                return new ClockRun($turnOfYear, $imports, $mails);
             },
         ]);
 

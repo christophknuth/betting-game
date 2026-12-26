@@ -267,6 +267,16 @@ erDiagram
         datetime updated_at
     }
 
+    Notification {
+        int notification_id PK
+        string kind UK "registration_received / registration_approved / fee_charged"
+        int reference UK "participant or fee, no FK - a rebuild empties both"
+        string status "waiting / sent / skipped / failed"
+        int attempts "given up after five"
+        datetime created_at
+        datetime updated_at
+    }
+
     DrawImport {
         string kind PK "numbers / quotes"
         date draw_date PK "one request per kind and draw"

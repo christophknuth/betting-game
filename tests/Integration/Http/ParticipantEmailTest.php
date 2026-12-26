@@ -153,6 +153,11 @@ final class ParticipantEmailTest extends HttpTestCase
                 return [];
             }
 
+            public function emailOf(int $participantId): ?EmailAddress
+            {
+                return null;
+            }
+
             public function saveEmail(int $participantId, ?EmailAddress $email): void
             {
                 throw new RuntimeException('the address cannot be saved');
@@ -160,9 +165,12 @@ final class ParticipantEmailTest extends HttpTestCase
         };
 
         try {
-            (new RegisterParticipantHandler($this->participants, $broken, $this->transaction))->handle(
-                new RegisterParticipantCommand('account', 'Erika Mustermann', self::EMAIL)
-            );
+            (new RegisterParticipantHandler(
+                $this->participants,
+                $broken,
+                $this->notificationQueue,
+                $this->transaction
+            ))->handle(new RegisterParticipantCommand('account', 'Erika Mustermann', self::EMAIL));
             self::fail('The registration went through');
         } catch (RuntimeException $e) {
             self::assertSame('the address cannot be saved', $e->getMessage());

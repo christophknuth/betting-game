@@ -44,6 +44,13 @@ services:
       # environment.
       KEYCLOAK_PUBLIC_URL: ${PUBLIC_KEYCLOAK_URL:?set PUBLIC_KEYCLOAK_URL}
       KEYCLOAK_FRONTEND_CLIENT_ID: ${KEYCLOAK_FRONTEND_CLIENT_ID:-betting-game-frontend}
+
+      # B-34, off until MAIL_ENABLED is true
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_DSN: ${MAIL_DSN:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_ADMIN_TO: ${MAIL_ADMIN_TO:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
     ports:
       # The container listens on 8080 as a non-root user. Terminating TLS is a
       # reverse proxy's job; bind to localhost so nothing else is exposed.
@@ -78,6 +85,12 @@ services:
       LOTTERY_IMPORT: ${LOTTERY_IMPORT:-false}
       LOTTERY_NUMBERS_AT: "${LOTTERY_NUMBERS_AT:-20:30}"
       LOTTERY_QUOTES_AT: "${LOTTERY_QUOTES_AT:-12:00}"
+      # The same as in `app`: here the mails are tried again that did not get through
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      MAIL_DSN: ${MAIL_DSN:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      MAIL_ADMIN_TO: ${MAIL_ADMIN_TO:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
       # `app` migrates, and this waits for it
       MIGRATE_ON_START: "0"
     command: ["sh", "-c", "while :; do from=$$(date +%s); php bin/run-due && sleep $$(php bin/run-due --next=$$from) || sleep 60; done"]

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BettingGame\Application\Command;
 
+use BettingGame\Application\Notification\NotificationQueue;
 use BettingGame\Domain\Exception\EntityNotFoundException;
 use BettingGame\Domain\Repository\ParticipantRepositoryInterface;
 
@@ -20,7 +21,9 @@ use BettingGame\Domain\Repository\ParticipantRepositoryInterface;
 final class ChangeParticipantStatusHandler
 {
     public function __construct(
-        private ParticipantRepositoryInterface $participants
+        private ParticipantRepositoryInterface $participants,
+        private NotificationQueue $notifications,
+        private Transaction $transaction
     ) {
     }
 
@@ -34,8 +37,18 @@ final class ChangeParticipantStatusHandler
             );
         }
 
+        $wasPending = $participant->status()->isPending();
         $participant->changeStatus($command->isActive);
-        $this->participants->save($participant);
+
+        $this->transaction->run(function () use ($participant, $wasPending): void {
+            $this->participants->save($participant);
+
+            // The answer to a registration (B-34). Whoever is set active again
+            // has not asked for anything, and a refusal is better said in person.
+            if ($wasPending && $participant->isActive()) {
+                $this->notifications->registrationApproved($participant->id());
+            }
+        });
 
         return CommandResult::accepted(
             $participant->id(),

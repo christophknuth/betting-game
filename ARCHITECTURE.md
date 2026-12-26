@@ -3,7 +3,7 @@
 How the application is built, and why. The domain is in
 [USER_STORIES.md](USER_STORIES.md), the working guide in [AGENTS.md](AGENTS.md).
 
-State: expansion stage base, fully implemented — 33 domain stories, 4 operations stories,
+State: expansion stage base, fully implemented — 34 domain stories, 4 operations stories,
 38 routes.
 
 ---
@@ -124,6 +124,20 @@ Both are run by `bin/run-due` in the `clock` container, through
 so that no PHP process and no database connection has to last a day. Whether something is due is
 still decided by the work itself. A start therefore makes up for what was missed.
 
+### Mails
+
+A mail (B-34) cannot be taken back, so no handler sends one. It leaves a note in the
+[NotificationQueue](src/Application/Notification/NotificationQueue.php) as part of its own
+transaction: rolled back together, or committed together. `index.php` answers, closes the
+connection and calls `Kernel::terminate()`, which has
+[SendNotifications](src/Application/Notification/SendNotifications.php) send what is waiting. The
+clock does the same for what did not get through.
+
+The note names an occasion and an id, no text and no address.
+[ComposeMail](src/Application/Notification/ComposeMail.php) looks both up when the mail goes out. A
+named lock in the database lets one run send at a time. The table stands beside the event log like
+those of the import, and has no foreign key to the read models a rebuild empties.
+
 ### Read path
 
 Query handlers read the projection tables directly. No events, no reconstruction, no joins
@@ -188,7 +202,7 @@ useful nonetheless — that is where a retry looks up what the first attempt pro
 
 ## 4. Class map
 
-231 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
+240 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
 The namespace root is historically `BettingGame\`, despite the lotto domain.
 
 ### Domain (`src/Domain/`)
@@ -198,7 +212,7 @@ The namespace root is historically `BettingGame\`, despite the lotto domain.
 | `Model/` | 7 aggregates — `TippYear`, `BetPeriod`, `BetRow`, `Ticket`, `Draw`, `Fee`, `Participant` — plus the trait `RecordsEvents` |
 | `ValueObject/` | `LottoNumbers`, `Superzahl`, `DateRange`, `EvenSplit`, `WinningClass`, `TippYearStatus`, `DisplayName`, `EmailAddress` |
 | `Event/` | `DomainEvent` + 21 concrete events |
-| `Repository/` | 12 interfaces + `RecordedEvent` |
+| `Repository/` | 13 interfaces + `RecordedEvent` |
 | `Service/` | `WinningsDistribution` |
 | `Exception/` | `DomainException` + 6 classes under it |
 
@@ -244,6 +258,7 @@ live in the schema, not in code. Without it the application layer would have to 
 | `Query/` | 16 queries + handlers, `QueryResult` |
 | `Import/` | `ImportSchedule`, `LotteryResults` — what B-32 needs from outside, and when |
 | `Clock/` | `Timetable` — when the `clock` container has to look again |
+| `Notification/` | `NotificationQueue`, `ComposeMail`, `SendNotifications`, `Mailer` — which mails are due and what they say (B-34) |
 | `Projection/` | `ProjectionManager`, `Projector`, `ProjectionStatus` |
 
 Handlers know nothing about HTTP: they take a DTO, work through repository interfaces and
@@ -274,9 +289,10 @@ throw domain exceptions.
 | `Config/` | `Config` — typed access to the config array |
 | `DI/` | `Container` (PHP-DI), `PsrContainer` (PSR-11) |
 | `EventStore/` | `PdoEventStore` |
-| `Persistence/` | `Db` + 11 repositories, `EventSourcedRepository` as the base, `Migrator`/`Migration` |
+| `Persistence/` | `Db` + 12 repositories, `EventSourcedRepository` as the base, `Migrator`/`Migration` |
 | `Projection/` | 7 projectors, one per read model |
 | `Lottery/` | `LottoHessen` — reads the published numbers and quotes (B-32) |
+| `Mail/` | `SmtpMailer` — hands a mail to the server `MAIL_DSN` names (B-34) |
 | `Logging/` | `LoggerFactory` (Monolog, PSR-3) |
 
 Which aggregate writes which projections:

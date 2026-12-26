@@ -6,6 +6,18 @@ what was changed when, and why.
 
 ---
 
+## The application sends mails (2026-12-26)
+
+**B-34.** The administrators hear of a registration, a participant of its approval and of each new
+fee. A handler only leaves a note, in its own transaction. The mail goes out once the request has
+been answered, and what fails is tried again with the next mail or by the clock, five times in all.
+
+It is switched off until `MAIL_ENABLED=true`; [DOCKER.md](DOCKER.md#mails) lists the settings. The
+development stack has it on and catches every mail in the new `mailpit` service. New dependency:
+`symfony/mailer`. Migration `0012` adds `notification`.
+
+---
+
 ## Participants have an e-mail address (2026-12-26)
 
 **B-33, `PUT /admin/participants/{id}/email`.** The first half of notifications by mail: somewhere to

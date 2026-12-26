@@ -187,6 +187,7 @@ src/                              one class per file
 │   ├── Command/                  commands + handlers, CommandResult, Transaction
 │   ├── Query/                    queries + handlers, QueryResult
 │   ├── Clock/                   Timetable: when the `clock` service has to look again
+│   ├── Notification/             B-34: which mails are due, what they say, when they go out
 │   ├── Import/                   what B-32 fetches, when, and the interface it comes through
 │   └── Projection/               ProjectionManager, Projector, ProjectionStatus
 ├── Infrastructure/
@@ -198,6 +199,7 @@ src/                              one class per file
 │   ├── Persistence/              Db + repositories, EventSourcedRepository as the base
 │   ├── Projection/               the projectors, one per read model
 │   ├── Lottery/                  LottoHessen, the source of B-32
+│   ├── Mail/                     SmtpMailer (Symfony Mailer)
 │   └── Logging/                  LoggerFactory (Monolog, PSR-3)
 ├── Presentation/
 │   ├── Controller/               the controllers
@@ -302,6 +304,7 @@ about persistence. The job provides a database, so any skip is a failure.
 | API (Caddy) | http://localhost:8080 | |
 | Frontend (Vue SPA) | http://localhost:3000 | |
 | PHPMyAdmin | http://localhost:8081 | root / secret |
+| Mailpit | http://localhost:8025 | shows every mail the stack sends |
 | Keycloak | http://localhost:8090 | admin / admin |
 | MariaDB | localhost:3306 | root / secret, DB `betting_game` |
 
@@ -349,7 +352,8 @@ class belongs to. No comments that restate the signature.
 
 - **Everything that lands in the repository is written in English** — code, comments,
   docblocks, documentation and commit messages.
-- **The one exception is the frontend's user-facing text.** Labels, messages, status words
+- **The one exception is user-facing text**: the frontend's, and that of the mails
+  (`ComposeMail`). Labels, messages, status words
   and the `de-DE` date and currency formatting stay German, because that is the language of
   the syndicate using the application. The same goes for sample data that mirrors what an
   administrator would actually type (`"Tippjahr 2026"` in tests and examples) and for the
@@ -533,6 +537,9 @@ tables, a route without the `command` flag, a controller method with
 - **An e-mail address belongs into no event, log or command answer** (B-33). All three are kept,
   and an address has to be erasable. It lives in `participant_contact` alone, which has no foreign
   key to `participant` because a rebuild would then delete the addresses.
+- **A handler sends no mail, it leaves a note in the `NotificationQueue`** (B-34), inside its
+  transaction. A mail sent from there announces what a rollback may undo a moment later, and lets
+  the caller wait for a mail server.
 - **A rebuild is not a command.** `POST /admin/projections/{name}/rebuild` is deliberately
   *not* marked `'command' => true` — it changes no domain state and does not belong in the
   command history.

@@ -15,6 +15,7 @@
 
 -- Drop existing tables (in correct order due to foreign keys)
 DROP TABLE IF EXISTS schema_migration;
+DROP TABLE IF EXISTS notification;
 DROP TABLE IF EXISTS participant_contact;
 DROP TABLE IF EXISTS draw_quote;
 DROP TABLE IF EXISTS draw_import;
@@ -451,6 +452,24 @@ CREATE TABLE participant_contact (
     participant_id INT PRIMARY KEY COMMENT 'No foreign key: a rebuild empties participant',
     email VARCHAR(254) NOT NULL,
     updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- B-34: mails that are to be sent.
+--
+-- It says what a mail is about and what has become of it, and holds neither text
+-- nor address. No foreign key, because both tables it refers to are read models:
+-- a rebuild empties them, and it must not send anything a second time.
+CREATE TABLE notification (
+    notification_id INT AUTO_INCREMENT PRIMARY KEY,
+    kind ENUM('registration_received', 'registration_approved', 'fee_charged') NOT NULL,
+    reference INT NOT NULL COMMENT 'The participant, for fee_charged the fee',
+    status ENUM('waiting', 'sent', 'skipped', 'failed') NOT NULL DEFAULT 'waiting'
+        COMMENT 'skipped: nothing to say any more, or no address. failed: given up',
+    attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    UNIQUE KEY uk_kind_reference (kind, reference),
+    INDEX idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Which of database/migrations/ this database has seen (see its README.md).

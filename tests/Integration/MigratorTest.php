@@ -120,6 +120,19 @@ final class MigratorTest extends IntegrationTestCase
         self::assertSame($current, $this->columnsOf('participant_contact'));
     }
 
+    /** B-34 */
+    public function testTheTableForTheMailsComesWithTheMigrations(): void
+    {
+        $current = $this->columnsOf('notification');
+        $this->db->execute('DROP TABLE notification');
+        $this->forgetMigrations();
+
+        $this->migrator->migrate();
+
+        self::assertContains('attempts', $current);
+        self::assertSame($current, $this->columnsOf('notification'));
+    }
+
     /**
      * What the participant list did before the migration: `SELECT *` succeeds,
      * the row simply has no `status`, and the code that reads it is what
