@@ -6,6 +6,18 @@ what was changed when, and why.
 
 ---
 
+## Keycloak confirms addresses, and self-registration works (2026-12-27)
+
+The realm verifies the address of a new account by mail, in German, and a registration then brings it
+along (B-33). An existing realm has to be changed by hand or imported again:
+[KEYCLOAK.md](KEYCLOAK.md#a-realm-that-sends-mails).
+
+Trying it out with a real account brought up two faults. The client lacked the scope `basic`, so no
+token carried `sub`, and nobody could register as a participant (E1-01). And Keycloak in
+`docker-compose.prod.yml` refused to start, because of `--optimized`.
+
+---
+
 ## The application sends mails (2026-12-26)
 
 **B-34.** The administrators hear of a registration, a participant of its approval and of each new
