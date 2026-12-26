@@ -6,6 +6,7 @@ namespace BettingGame\Tests\Unit\Domain;
 
 use BettingGame\Domain\Exception\InvalidArgumentException;
 use BettingGame\Domain\ValueObject\DisplayName;
+use BettingGame\Domain\ValueObject\EmailAddress;
 use BettingGame\Domain\ValueObject\LottoNumbers;
 use BettingGame\Domain\ValueObject\Superzahl;
 use BettingGame\Domain\ValueObject\TippYearStatus;
@@ -187,5 +188,41 @@ final class ValueObjectTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         new DisplayName(str_repeat('A', 51));
+    }
+
+    // ------------------------------------------------------------ EmailAddress
+
+    public function testAnEmailAddressIsTrimmed(): void
+    {
+        self::assertSame('erika@example.org', (new EmailAddress(' erika@example.org '))->value());
+    }
+
+    #[DataProvider('unusableEmailAddresses')]
+    public function testAnUnusableEmailAddressIsRefusedWithoutRepeatingIt(string $value): void
+    {
+        self::assertNull(EmailAddress::tryFrom($value));
+
+        $this->expectExceptionObject(new InvalidArgumentException('Invalid email address'));
+        new EmailAddress($value);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function unusableEmailAddresses(): array
+    {
+        return [
+            'empty' => [''],
+            'no domain' => ['erika'],
+            'two of them' => ['erika@example.org, max@example.org'],
+            // What would add a header to the mail
+            'a line break' => ["erika@example.org\nBcc: max@example.org"],
+            'longer than the column' => [
+                str_repeat('a', 60) . '@' . str_repeat(str_repeat('b', 60) . '.', 4) . 'example',
+            ],
+        ];
+    }
+
+    public function testNoEmailAddressIsNoneRatherThanAnUnusableOne(): void
+    {
+        self::assertNull(EmailAddress::tryFrom(null));
     }
 }

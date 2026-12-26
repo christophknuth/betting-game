@@ -274,6 +274,8 @@ final class GermanMessages
         // translate only its second half
         '%s is required and must be an integer or null'
             => '%s muss angegeben werden und eine ganze Zahl oder null sein',
+        '%s is required and must be a string or null'
+            => '%s muss angegeben werden und ein Text oder null sein',
         '%s is required and must be a boolean'
             => '%s muss angegeben werden und ein Wahrheitswert sein',
         '%s must be a boolean' => '%s muss ein Wahrheitswert sein',

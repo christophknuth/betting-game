@@ -101,6 +101,7 @@ abstract class IntegrationTestCase extends TestCase
             'payout_share', 'payout', 'fee', 'ticket_row_match', 'ticket_draw_result',
             'draw', 'ticket_row', 'ticket', 'bet_row', 'bet_period', 'membership',
             'tipp_year', 'participant', 'user', 'draw_import', 'draw_quote',
+            'participant_contact',
         ];
 
         $this->db->execute('SET FOREIGN_KEY_CHECKS = 0');

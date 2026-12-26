@@ -81,7 +81,7 @@ final class Router
                 'method' => 'mine',
             ]);
 
-            // --- Admin: participants (B-21, B-25) ---
+            // --- Admin: participants (B-21, B-25, B-33) ---
 
             $r->addRoute('GET', '/admin/participants', [
                 'controller' => 'AdminParticipantController',
@@ -94,9 +94,9 @@ final class Router
                 'role' => 'admin',
                 'command' => true,
             ]);
-            // The name is the only thing about a participant worth correcting;
-            // the status below decides whether they still play. Deleting is
-            // not offered - see ChangeParticipantStatusHandler.
+            // The name is the only thing in a participant's history worth
+            // correcting; the status below decides whether they still play.
+            // Deleting is not offered - see ChangeParticipantStatusHandler.
             $r->addRoute('PUT', '/admin/participants/{participantId:\d+}', [
                 'controller' => 'AdminParticipantController',
                 'method' => 'rename',
@@ -106,6 +106,12 @@ final class Router
             $r->addRoute('PUT', '/admin/participants/{participantId:\d+}/status', [
                 'controller' => 'AdminParticipantController',
                 'method' => 'changeStatus',
+                'role' => 'admin',
+                'command' => true,
+            ]);
+            $r->addRoute('PUT', '/admin/participants/{participantId:\d+}/email', [
+                'controller' => 'AdminParticipantController',
+                'method' => 'setEmail',
                 'role' => 'admin',
                 'command' => true,
             ]);

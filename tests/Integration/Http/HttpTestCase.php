@@ -86,6 +86,7 @@ abstract class HttpTestCase extends ApplicationTestCase
                 $this->createParticipant(),
                 $this->renameParticipant(),
                 $this->changeParticipantStatus(),
+                $this->setParticipantEmail(),
                 $this->getParticipants()
             ),
             'BettingGame\Presentation\Controller\AdminDrawController' => new AdminDrawController(
@@ -191,11 +192,12 @@ abstract class HttpTestCase extends ApplicationTestCase
      * participant - and, after a self-registration, still looks like: the link
      * lives in the read model, not in the realm.
      *
-     * @param list<string> $roles
+     * @param list<string>         $roles
+     * @param array<string, mixed> $claims whatever else the realm says about them
      */
-    protected function accountToken(string $subject, array $roles = []): string
+    protected function accountToken(string $subject, array $roles = [], array $claims = []): string
     {
-        return SigningKey::shared()->token([
+        return SigningKey::shared()->token($claims + [
             'iss' => self::ISSUER,
             'sub' => $subject,
             'exp' => time() + 3600,

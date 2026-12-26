@@ -46,13 +46,13 @@ approves it in the roster. The rest of E1 is not implemented.
 | View | Route | Endpoint | Story |
 |------|-------|----------|-------|
 | LoginView | `/login` | — (Keycloak) | landing page after a logout, not a station on the way in |
-| RegisterView | `/register` | `POST /registrations`, `GET /registrations/me` | E1-01 |
+| RegisterView | `/register` | `POST /registrations`, `GET /registrations/me` | E1-01, B-33 |
 | BetRowView | `/bet-row` | `GET /participants/{id}/bet-row` | B-01 |
 | MembershipsView | `/memberships` | `GET /participants/{id}/memberships`, `GET /tipp-years/{id}/tickets` | B-02, B-30 |
 | FeesView | `/fees` | `GET /participants/{id}/fees` | B-03 |
 | PayoutShareView | `/payout-share` | `GET /participants/{id}/payout-share` | B-04 |
 | DrawsView | `/draws` | `GET /tipp-years/{id}/draws` | B-05, B-24, B-26 |
-| AdminParticipantsView | `/admin/participants` | `GET`/`POST /admin/participants`, `PUT /admin/participants/{id}`, `…/status` | B-21, B-25 |
+| AdminParticipantsView | `/admin/participants` | `GET`/`POST /admin/participants`, `PUT /admin/participants/{id}`, `…/status`, `…/email` | B-21, B-25, B-33 |
 | AdminBetRowsView | `/admin/bet-rows` | `GET /admin/bet-periods/{id}/bet-rows`, `PUT /admin/participants/{id}/bet-row` | B-06 |
 | AdminFeesView | `/admin/fees` | `GET /admin/fees`, `PUT /admin/fees/{id}/payment` | B-07 |
 | AdminDrawsView | `/admin/draws` | `POST /admin/draws`, `PUT /admin/draws/{id}`, `PUT /admin/draws/{id}/winnings`, `GET /admin/tipp-years/{id}/draw-quotes`, in a distributed year `PUT /admin/tipp-years/{id}/payout` | B-08, B-09, B-22 – B-24, B-26 – B-29, B-32 |
@@ -689,6 +689,8 @@ implementation:
 | `views/AdminTippYearsView.spec.js` | B-11 in the wizard: a list of participants that failed to load, or is still loading, is not reported as "there are none yet", and can be loaded again |
 | `views/AdminFeesView.spec.js` | B-13: a fee the distribution settled is marked as that and offers no payment; B-07: the ways to pay are offered in German and sent as the API spells them |
 | `views/FeesView.spec.js` | B-03: the way a fee was paid is shown in German |
+| `views/AdminParticipantsView.spec.js` | B-33: the address goes to the row it was typed into, an emptied field removes it, and a refused one stays in the field |
+| `views/RegisterView.spec.js` | B-33: the address that will be stored is named, one the realm has not verified is not |
 | `components/DrawFields.spec.js` | B-08/B-28: the three fields a draw is, shared by entry and correction — what is already entered is shown, the ids are prefixed so two draws can be open at once, and a change is reported rather than written into the draw |
 | `components/ParticipantScope.spec.js` | Who the token is: the slot renders for a claim and for an account E1-01 resolved without one; without a participant the note offers the registration, or reports that one is pending — and the realm diagnosis stays in the console |
 | `components/TippYearStatusSelect.spec.js` | B-18: the chosen status is sent and the year that changed is named — and a refused change puts the dropdown back, which Vue will not do by itself |

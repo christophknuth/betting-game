@@ -530,6 +530,9 @@ tables, a route without the `command` flag, a controller method with
   `membership` events referring to them fail on the foreign key, which takes the whole
   rebuild down with them. On a database seeded that way, rebuild from
   `tipp_year_read_model` instead and leave the participants alone.
+- **An e-mail address belongs into no event, log or command answer** (B-33). All three are kept,
+  and an address has to be erasable. It lives in `participant_contact` alone, which has no foreign
+  key to `participant` because a rebuild would then delete the addresses.
 - **A rebuild is not a command.** `POST /admin/projections/{name}/rebuild` is deliberately
   *not* marked `'command' => true` — it changes no domain state and does not belong in the
   command history.

@@ -69,6 +69,7 @@ export const getUserInfo = () => {
   return {
     username: keycloak.tokenParsed?.preferred_username,
     email: keycloak.tokenParsed?.email,
+    emailVerified: keycloak.tokenParsed?.email_verified === true,
     firstName: keycloak.tokenParsed?.given_name,
     lastName: keycloak.tokenParsed?.family_name,
     participantId: keycloak.tokenParsed?.participant_id,

@@ -115,6 +115,10 @@ paths:
         `409` for a second registration from the same account, whether it is still waiting
         or already approved.
 
+        The account's e-mail address is stored with it if the token says the realm has
+        verified it (B-33). It is not read from the body, and without one the registration
+        is accepted all the same.
+
         **No attribute has to be set in Keycloak afterwards.** Where a token carries no
         `participant_id` claim, the API resolves the account through the subject recorded
         here - see KEYCLOAK.md.
@@ -606,6 +610,51 @@ paths:
       responses:
         '202':
           description: Status change accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+
+  /admin/participants/{participantId}/email:
+    put:
+      tags:
+        - Admin - Participants
+      summary: Enter, change or remove a participant's e-mail address (B-33)
+      description: |
+        `null` removes the address, and somebody without one gets no mail. The field is
+        required: leaving it out is a mistake, not a request to remove anything.
+
+        The address stands in no event and in no answer of this route, because both are kept.
+        Once removed it is gone. `GET /admin/participants` is the only place that shows it.
+
+        Setting the address somebody already has is accepted and changes nothing.
+      operationId: setParticipantEmail
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ParticipantIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetParticipantEmailCommand'
+      responses:
+        '202':
+          description: Address saved or removed
           content:
             application/json:
               schema:
@@ -2510,6 +2559,19 @@ components:
             `false` for somebody who has left the syndicate, `true` to bring them back.
             Required: a missing value would deactivate a participant by default.
 
+    SetParticipantEmailCommand:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          nullable: true
+          description: '`null` removes the address'
+          example: erika@example.org
+
     ParticipantSummary:
       type: object
       properties:
@@ -2519,6 +2581,11 @@ components:
         displayName:
           type: string
           example: Erika Mustermann
+        email:
+          type: string
+          format: email
+          nullable: true
+          description: Where they are written to (B-33). `null` means they get no mail
         status:
           type: string
           enum: [pending, active, inactive]

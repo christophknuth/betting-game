@@ -261,6 +261,12 @@ erDiagram
         datetime last_published_at
     }
 
+    ParticipantContact {
+        int participant_id PK "no FK - a rebuild empties Participant"
+        string email "in no event, so that it can be erased"
+        datetime updated_at
+    }
+
     DrawImport {
         string kind PK "numbers / quotes"
         date draw_date PK "one request per kind and draw"

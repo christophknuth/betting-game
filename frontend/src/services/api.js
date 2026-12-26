@@ -138,7 +138,7 @@ export default {
   },
 
   admin: {
-    // --- Participants (B-21, B-25) ---
+    // --- Participants (B-21, B-25, B-33) ---
 
     /**
      * @param {string|null} status `active` for a picker - someone who has left
@@ -165,6 +165,11 @@ export default {
         data,
         command(idempotencyKey)
       )
+    },
+
+    /** B-33. `email: null` removes the address, and with it all mail. */
+    setParticipantEmail(participantId, data, idempotencyKey) {
+      return client.put(`/admin/participants/${participantId}/email`, data, command(idempotencyKey))
     },
 
     // --- Bet rows (B-06) ---

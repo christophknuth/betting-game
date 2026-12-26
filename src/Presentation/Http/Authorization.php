@@ -53,6 +53,14 @@ final class Authorization
         return $subject;
     }
 
+    /** B-33: the account's address, null unless the realm has verified it. */
+    public static function verifiedEmail(Request $request): ?string
+    {
+        $email = $request->attribute('verified_email');
+
+        return is_string($email) ? $email : null;
+    }
+
     /**
      * B-16: a participant only ever reaches their own data.
      *

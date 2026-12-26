@@ -111,6 +111,21 @@ final class KeycloakService
     }
 
     /**
+     * B-33: the address, if the realm has checked that it belongs to the account.
+     *
+     * Anybody can create an account with somebody else's address. Taking an
+     * unchecked one would have us write to a stranger.
+     *
+     * @param array<string, mixed> $tokenData
+     */
+    public function getVerifiedEmail(array $tokenData): ?string
+    {
+        $email = $tokenData['email'] ?? null;
+
+        return ($tokenData['email_verified'] ?? null) === true && is_string($email) ? $email : null;
+    }
+
+    /**
      * Check if user has role
      *
      * @param array<string, mixed> $tokenData
