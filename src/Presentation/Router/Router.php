@@ -201,7 +201,7 @@ final class Router
                 'command' => true,
             ]);
             // B-19. A plan and nothing more - the change itself is made by
-            // bin/turn-of-year (B-20), not by a request.
+            // bin/run-due (B-20), not by a request.
             $r->addRoute('PUT', '/admin/tipp-years/{tippYearId:\d+}/successor', [
                 'controller' => 'AdminTippYearController',
                 'method' => 'assignSuccessor',

@@ -4,19 +4,24 @@ declare(strict_types=1);
 
 namespace BettingGame\Tests\Integration\Http;
 
+use BettingGame\Application\Command\TurnOfYearHandler;
 use BettingGame\Application\Import\ImportSchedule;
 use BettingGame\Application\Import\LotteryResults;
 use BettingGame\Application\Import\LotteryResultsException;
 use BettingGame\Application\Import\PublishedDraw;
 use BettingGame\Application\Import\PublishedQuotes;
+use BettingGame\Domain\Repository\TippYearRepositoryInterface;
 use BettingGame\Domain\ValueObject\LottoNumbers;
 use BettingGame\Domain\ValueObject\Superzahl;
 use BettingGame\Infrastructure\Projection\TippYearProjector;
+use BettingGame\Presentation\Console\ClockRun;
 use BettingGame\Presentation\Console\DrawImportRun;
+use BettingGame\Presentation\Console\TurnOfYearRun;
 use BettingGame\Presentation\Http\ErrorMapper;
 use BettingGame\Presentation\Http\JsonResponse;
 use DateTimeImmutable;
 use Monolog\Logger;
+use RuntimeException;
 
 /**
  * B-32: numbers and quotes are fetched, the quotes wait for a confirmation.
@@ -274,12 +279,73 @@ final class DrawImportTest extends HttpTestCase
         self::assertSame(404, $this->send('GET', '/admin/tipp-years/999/draw-quotes', $this->admin)->statusCode());
     }
 
+    // --- Together with the turn of the year, as the clock runs it ---
+
+    public function testTheClockDoesBoth(): void
+    {
+        $this->givenAskedUpTo('2026-12-19');
+
+        self::assertSame(
+            ['Nothing to do', 'Imported the numbers of 2026-12-23'],
+            $this->clock($this->tippYears, $this->importRun())
+        );
+    }
+
+    public function testTheClockAsksNobodyWhileTheImportIsSwitchedOff(): void
+    {
+        self::assertSame(['Nothing to do'], $this->clock($this->tippYears, null));
+        self::assertSame([], $this->source->asked);
+    }
+
+    /** A draw is published once, and nobody can fetch it after the next one. */
+    public function testADrawIsFetchedEvenIfTheTurnOfTheYearFails(): void
+    {
+        $this->givenAskedUpTo('2026-12-19');
+        $broken = self::createStub(TippYearRepositoryInterface::class);
+        $broken->method('findRunning')->willThrowException(new RuntimeException('Broken'));
+
+        try {
+            $this->clock($broken, $this->importRun());
+            self::fail('The failure has to reach the service, or it does not try again');
+        } catch (RuntimeException $e) {
+            self::assertSame('Broken', $e->getMessage());
+        }
+
+        self::assertSame([8, 16, 33, 36, 37, 45], $this->draw()['numbers']);
+    }
+
     // --- Helpers ---
 
     /** @return list<string> */
     private function import(string $now): array
     {
-        return (new DrawImportRun(
+        return $this->importRun()->run(new DateTimeImmutable($now));
+    }
+
+    /** @return list<string> what it said, on the evening of the draw */
+    private function clock(TippYearRepositoryInterface $tippYears, ?DrawImportRun $imports): array
+    {
+        $said = [];
+
+        (new ClockRun(
+            new TurnOfYearRun(
+                new TurnOfYearHandler($tippYears, $this->betPeriods, $this->transaction),
+                $this->commandLog,
+                $this->commandContext,
+                new ErrorMapper(true),
+                new Logger('test', [$this->logRecords])
+            ),
+            $imports
+        ))->run(new DateTimeImmutable(self::EVENING), static function (string $message) use (&$said): void {
+            $said[] = $message;
+        });
+
+        return $said;
+    }
+
+    private function importRun(): DrawImportRun
+    {
+        return new DrawImportRun(
             new ImportSchedule(),
             $this->source,
             $this->drawImports,
@@ -290,7 +356,7 @@ final class DrawImportTest extends HttpTestCase
             $this->commandContext,
             new ErrorMapper(true),
             new Logger('test', [$this->logRecords])
-        ))->run(new DateTimeImmutable($now));
+        );
     }
 
     /** As if the import had been running since before that draw. */

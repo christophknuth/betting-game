@@ -108,15 +108,21 @@ in the [CommandContext](src/Application/Command/CommandContext.php), and the eve
 `causation_id` and `issued_by` from there — handlers, aggregates and repositories in between
 have no use for either.
 
-One command does not come over HTTP: `bin/turn-of-year` (B-20). It goes through
+One command does not come over HTTP: the turn of the year (B-20). It goes through
 [TurnOfYearRun](src/Presentation/Console/TurnOfYearRun.php), the Kernel's counterpart for the
 command line, which writes the same command log and signs as `system:turn-of-year`. Several runs
 at once are decided by the year's version and the unique key on the running year, not by a lock.
 
-`bin/import-draws` (B-32) is the second way in without HTTP. It records a draw with the same
+The draw import (B-32) is the second way in without HTTP. It records a draw with the same
 handler as the administrator and signs as `system:draw-import`. The quotes it fetches are kept
 beside the event log, in a table no projector writes: they are a suggestion, and only the
 figure an administrator confirms becomes an event.
+
+Both are run by `bin/run-due` in the `clock` container, through
+[ClockRun](src/Presentation/Console/ClockRun.php). In between it sleeps:
+[Timetable](src/Application/Clock/Timetable.php) says until when, and the shell does the sleeping,
+so that no PHP process and no database connection has to last a day. Whether something is due is
+still decided by the work itself. A start therefore makes up for what was missed.
 
 ### Read path
 
@@ -182,7 +188,7 @@ useful nonetheless — that is where a retry looks up what the first attempt pro
 
 ## 4. Class map
 
-224 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
+226 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
 The namespace root is historically `BettingGame\`, despite the lotto domain.
 
 ### Domain (`src/Domain/`)
@@ -237,6 +243,7 @@ live in the schema, not in code. Without it the application layer would have to 
 | `Command/` | 19 commands + handlers, `CommandResult`, `CommandContext`, `Transaction` |
 | `Query/` | 16 queries + handlers, `QueryResult` |
 | `Import/` | `ImportSchedule`, `LotteryResults` — what B-32 needs from outside, and when |
+| `Clock/` | `Timetable` — when the `clock` container has to look again |
 | `Projection/` | `ProjectionManager`, `Projector`, `ProjectionStatus` |
 
 Handlers know nothing about HTTP: they take a DTO, work through repository interfaces and
@@ -300,6 +307,7 @@ the unique key would leave a `bet_row.assigned` event in the store that describe
 | `Controller/` | 12 controllers |
 | `Http/` | `Kernel`, `Request`, `JsonResponse`, `Input`, `Authorization`, `ErrorMapper`, `InvalidInputException` |
 | `Router/` | `Router` (FastRoute) |
+| `Console/` | `ClockRun`, `TurnOfYearRun`, `DrawImportRun` — what no request brings |
 
 ### Support (`src/Support/`)
 

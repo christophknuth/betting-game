@@ -4,14 +4,13 @@
 /**
  * Fetches the numbers of the last draw, and its quotes the day after (B-32).
  *
- *     docker-compose exec importer php bin/import-draws
+ *     docker-compose exec clock php bin/import-draws
  *
- * Meant to be run by a clock - the `importer` service does, every minute - and
- * decides by itself whether anything is due. Each draw is asked about once, so
- * running it more often fetches nothing more.
+ * For doing it by hand: the `clock` service does it at the times that are set, as
+ * part of `bin/run-due`. It decides by itself whether anything is due. Each draw
+ * is asked about once, so running it more often fetches nothing more.
  *
- * Says nothing when there was nothing to do, unless somebody is looking: a line
- * a minute would bury the two a draw that count.
+ * Says nothing when there was nothing to do, unless somebody is looking.
  *
  * Exits 1 when the run itself failed, before it got to ask. A draw that could
  * not be fetched is a result and not a failure; the log names it.

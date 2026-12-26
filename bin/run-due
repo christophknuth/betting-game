@@ -1,0 +1,80 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * Does what is due: the turn of the year (B-20) and the draw import (B-32).
+ *
+ *     docker-compose exec clock php bin/run-due
+ *
+ * The `clock` service runs it, sleeps until the next appointment and runs it
+ * again. Safe to run at any time and several at once: what has been done is not
+ * due any more. Exits 1 when something failed, and the service tries again.
+ *
+ *     php bin/run-due --next=1798000000
+ *
+ * does nothing but print the seconds to sleep after a run that began at that
+ * moment (`date +%s`). A call of its own, because the log goes to stdout as well
+ * and the number has to stand there alone.
+ */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../vendor/autoload.php';
+
+use BettingGame\Application\Clock\Timetable;
+use BettingGame\Infrastructure\DI\Container;
+use BettingGame\Presentation\Console\ClockRun;
+
+/** @var array<string, mixed> $config */
+$config = require __DIR__ . '/../config/config.php';
+
+try {
+    $container = Container::build($config);
+    $timetable = $container->get(Timetable::class);
+
+    if (!$timetable instanceof Timetable) {
+        throw new RuntimeException('Container returned no Timetable');
+    }
+
+    $argument = $argv[1] ?? null;
+
+    if ($argument !== null) {
+        if (preg_match('/^--next=(\d+)$/', $argument, $matches) !== 1) {
+            throw new InvalidArgumentException("Unknown argument $argument, expected --next=SECONDS");
+        }
+
+        echo $timetable->secondsUntilNext(
+            new DateTimeImmutable('@' . $matches[1]),
+            new DateTimeImmutable()
+        ) . PHP_EOL;
+
+        exit(0);
+    }
+
+    $run = $container->get(ClockRun::class);
+
+    if (!$run instanceof ClockRun) {
+        throw new RuntimeException('Container returned no ClockRun');
+    }
+
+    $now = new DateTimeImmutable();
+    $run->run($now, static function (string $message): void {
+        echo date('Y-m-d H:i') . ' ' . $message . PHP_EOL;
+    });
+
+    // Otherwise a container that sleeps looks like one that hangs
+    echo date('Y-m-d H:i') . ' Next run at ' . $timetable->next($now)->format('Y-m-d H:i T') . PHP_EOL;
+} catch (Throwable $e) {
+    // With its causes: the container wraps what went wrong while it was building
+    // something, and "Error while retrieving entry" alone does not say that the
+    // database is not up yet.
+    $causes = [];
+
+    for ($cause = $e; $cause !== null; $cause = $cause->getPrevious()) {
+        $causes[] = $cause->getMessage();
+    }
+
+    fwrite(STDERR, 'Clock run failed: ' . implode(' <- ', $causes) . PHP_EOL);
+
+    exit(1);
+}

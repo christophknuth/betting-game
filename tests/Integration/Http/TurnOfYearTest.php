@@ -197,6 +197,16 @@ final class TurnOfYearTest extends HttpTestCase
         self::assertSame(['closed', 'running'], [$this->statusOf($this->old), $this->statusOf($this->next)]);
     }
 
+    /** The containers run on UTC, where the old day has another hour to go. */
+    public function testTheYearEndsAtMidnightInGermany(): void
+    {
+        $this->turn('2025-11-30T22:59:00+00:00');
+        self::assertSame('running', $this->statusOf($this->old));
+
+        $this->turn('2025-11-30T23:05:00+00:00');
+        self::assertSame('closed', $this->statusOf($this->old));
+    }
+
     /** It is not for a machine to share out money (B-13). */
     public function testItDoesNotDistributeAnything(): void
     {
@@ -362,7 +372,7 @@ final class TurnOfYearTest extends HttpTestCase
         return new TurnOfYearHandler($this->tippYears, $this->betPeriods, $this->transaction);
     }
 
-    private function turn(string $today): string
+    private function turn(string $now): string
     {
         return (new TurnOfYearRun(
             $this->turnOfYear(),
@@ -370,7 +380,7 @@ final class TurnOfYearTest extends HttpTestCase
             $this->commandContext,
             new ErrorMapper(true),
             new Logger('test', [$this->logRecords])
-        ))->run(new DateTimeImmutable($today));
+        ))->run(new DateTimeImmutable($now));
     }
 
     private function givenAYear(string $name, string $start, string $end): int

@@ -9,8 +9,7 @@ The application uses a modern, high-performance Docker stack:
 | Service | Image | Port | Description |
 |---------|-------|------|-------------|
 | **PHP** | `php:8.4-fpm-alpine` (built from `docker/Dockerfile.php`) | 9000 (internal) | PHP-FPM with OPcache optimization |
-| **Scheduler** | the same as PHP | — | Runs `bin/turn-of-year` every hour (B-20) |
-| **Importer** | the same as PHP | — | Runs `bin/import-draws` every minute (B-32), switched off by default |
+| **Clock** | the same as PHP | — | Runs `bin/run-due` when something may be due: the turn of the year (B-20) and the draw import (B-32, switched off by default) |
 | **Caddy** | `caddy:2.11-alpine` | 8080, 8443 | Modern web server with auto-HTTPS |
 | **MariaDB** | `mariadb:11.4` | 3306 | Latest stable database |
 | **PHPMyAdmin** | `phpmyadmin:latest` | 8081 | Database management UI |
@@ -121,24 +120,38 @@ functions, which capture implicitly. See AGENTS.md section 9.
 image's user. The entrypoint checks this and refuses to start rather than letting every
 authenticated route fail as a 500 later.
 
-### The turn of the year
+### What the clock does
 
-The `scheduler` service ends an expired tipp year and starts its successor (B-20). It is the
-application's image once more, with a loop in place of the server:
+The `clock` service does what nobody is there to ask for: it ends an expired tipp year and starts
+its successor (B-20), and it imports the draws (B-32). It is the application's image once more,
+with a loop in place of the server. `bin/run-due` does what is due, then the container sleeps until
+the next appointment. German time, whatever zone the container runs in:
+
+| When | What |
+|---|---|
+| every night at 00:05 | the turn of the year |
+| Wednesday and Saturday, 20:30 | the numbers, with the import switched on |
+| Thursday and Sunday, 12:00 | the quotes, with the import switched on |
 
 ```bash
-docker-compose logs scheduler                      # what the last runs did
-docker-compose exec php php bin/turn-of-year       # now instead of within the hour
+docker-compose logs clock                         # what the last runs did, and when the next one is
+docker-compose restart clock                      # look now
+docker-compose exec php php bin/turn-of-year      # only the turn of the year
 ```
 
-It tries again after a minute when a run failed, which on a first start it does until the
-database is up and migrated. One instance is enough, and several do no harm.
+It looks at once whenever it starts, which makes up for what was missed while it was down. When a
+run failed it tries again after a minute; on a first start it does that until the database is up and
+migrated. One instance is enough, and several do no harm. On a computer that was asleep it may wake
+up late: a sleeping machine does not count the seconds.
+
+It replaces the services `scheduler` and `importer`. Where those are still running, remove them
+once: `docker-compose up -d --remove-orphans`.
 
 ### Importing the draws
 
-The `importer` service fetches the numbers and the quotes of the draws from Lotto Hessen (B-32).
-It looks every minute whether something is due, and asks once per draw for each. **It is switched
-off.** Whether the interface may be used has to be settled with Lotto Hessen first. In `.env`:
+The `clock` service also fetches the numbers and the quotes of the draws from Lotto Hessen (B-32),
+once per draw for each. **It is switched off.** Whether the interface may be used has to be settled
+with Lotto Hessen first. In `.env`:
 
 | Variable | Default | |
 |---|---|---|
@@ -150,8 +163,8 @@ The draw on a Saturday is at 20:25, so 20:30 can be too early for its numbers, a
 second try. `LOTTERY_NUMBERS_AT=21:30` leaves more room.
 
 ```bash
-docker-compose up -d importer                      # after a change to .env
-docker-compose logs importer                       # what was fetched, and what was not
+docker-compose up -d clock                         # after a change to .env
+docker-compose logs clock                          # what was fetched, and what was not
 ```
 
 What could not be fetched is entered by hand. The table `draw_import` says what was asked and
@@ -553,7 +566,7 @@ docker-compose exec caddy nc -z php 9000                       # network reachab
 curl http://localhost:8080/health                              # API answers?
 ```
 
-Expected containers: `betting-game-caddy`, `-php`, `-scheduler`, `-importer`, `-db`, `-frontend`,
+Expected containers: `betting-game-caddy`, `-php`, `-clock`, `-db`, `-frontend`,
 `-phpmyadmin`, `-keycloak`, `-keycloak-db`.
 
 ### Known configuration pitfalls

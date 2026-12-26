@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BettingGame\Presentation\Console;
 
+use BettingGame\Application\Clock\Timetable;
 use BettingGame\Application\Command\CommandContext;
 use BettingGame\Application\Command\TurnOfYearHandler;
 use BettingGame\Domain\Repository\CommandLogRepositoryInterface;
@@ -37,8 +38,9 @@ final class TurnOfYearRun
     }
 
     /** Returns what happened, in a sentence for whoever ran it. */
-    public function run(DateTimeImmutable $today): string
+    public function run(DateTimeImmutable $now): string
     {
+        $today = Timetable::today($now);
         $turn = $this->handler->due($today);
 
         if ($turn->waiting !== null) {

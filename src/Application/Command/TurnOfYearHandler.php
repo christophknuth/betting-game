@@ -12,7 +12,7 @@ use DateTimeImmutable;
  * B-20: an expired tipp year ends and its successor starts.
  *
  * Looking and changing are two steps, so that a run with nothing to do leaves
- * no trace - it comes around every hour, and one day of the year matters.
+ * no trace - it comes around every night, and one day of the year matters.
  *
  * The change is the one an administrator would make (B-18), with the same
  * events and under the same unique key for "only one year runs". Both halves

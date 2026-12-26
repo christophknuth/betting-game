@@ -1091,7 +1091,7 @@ paths:
         Settles which year runs next (CQRS command). `null` removes it again.
 
         The change itself is not made here: once the year's last day is over, a run that
-        takes place every hour closes it and starts the successor (B-20). A successor
+        takes place every night closes it and starts the successor (B-20). A successor
         without bet periods is left waiting until it has some. Nothing is distributed.
 
         `409` when the successor is not `planned`, does not lie after the year, or already

@@ -24,7 +24,7 @@ use LogicException;
  */
 final class ImportSchedule
 {
-    private const ZONE = 'Europe/Berlin';
+    public const ZONE = 'Europe/Berlin';
 
     /** Wednesday to Saturday to Wednesday, and one more day for the quotes. */
     private const DAYS_BACK = 8;
@@ -51,6 +51,32 @@ final class ImportSchedule
     public function quotesDue(DateTimeImmutable $now): DateTimeImmutable
     {
         return $this->latestDraw($now, 1, $this->quotesAt);
+    }
+
+    /**
+     * The first moment after this one at which either of them becomes due.
+     *
+     * Begins the day before: the quotes of a draw follow a day after it.
+     */
+    public function next(DateTimeImmutable $after): DateTimeImmutable
+    {
+        $today = $after->setTimezone(new DateTimeZone(self::ZONE))->modify('midnight');
+
+        for ($ahead = -1; $ahead <= self::DAYS_BACK; $ahead++) {
+            $day = $today->modify("$ahead days");
+
+            if (!DrawSchedule::isDrawDay($day)) {
+                continue;
+            }
+
+            foreach ([$day->modify($this->numbersAt), $day->modify("+1 day {$this->quotesAt}")] as $moment) {
+                if ($moment > $after) {
+                    return $moment;
+                }
+            }
+        }
+
+        throw new LogicException('Two draws a week, and none of them in the next eight days');
     }
 
     private function latestDraw(DateTimeImmutable $now, int $daysAfter, string $time): DateTimeImmutable

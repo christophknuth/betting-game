@@ -224,7 +224,7 @@ that and says so when a year begins at another time, but nothing enforces it.
 | ID | Story | Endpoint | Data model | Status |
 |---|---|---|---|---|
 | **B-19** | As an **administrator** I want to assign a successor to a running tipp year, so that it is settled which year runs next. | `PUT /admin/tipp-years/{id}/successor` | **TippYear**, column `successor_id` | 🟢 |
-| **B-20** | As an **operator** I want an expired tipp year to be ended automatically and the configured successor to be started, so that the change does not depend on a manual booking. | no endpoint — `bin/turn-of-year`, run every hour | **TippYear** | 🟢 |
+| **B-20** | As an **operator** I want an expired tipp year to be ended automatically and the configured successor to be started, so that the change does not depend on a manual booking. | no endpoint — `bin/run-due`, every night | **TippYear** | 🟢 |
 
 **Acceptance criteria:**
 
@@ -239,16 +239,17 @@ that and says so when a year begins at another time, but nothing enforces it.
 
 **What was decided:**
 
-- **It runs in a container of its own**, `scheduler`: the application's image with a loop in
-  place of the server, once an hour. A run that is missed costs an hour, and no endpoint has
-  to be guarded. The history names `system:turn-of-year` where an administrator's name would be
+- **It runs in a container of its own**, `clock`: the application's image with a loop in place
+  of the server. It sleeps until five past midnight, German time, and looks at once when it
+  starts, so a run that was missed is made up for. No endpoint has to be guarded. The
+  history names `system:turn-of-year` where an administrator's name would be
 - **An expired year without a successor is closed, and nothing is started.** Operations come
   to a halt and get noticed, instead of quietly carrying on
 - **A successor without bet periods is not started.** It would accept tickets, but no row
   would be valid. The old year is closed all the same, the log says what is missing, and the
-  first run after the periods exist starts it. The same goes for one that another running year
-  blocks
-- **A run with nothing to do leaves no trace** — 24 entries a day would bury the one that counts
+  first run after the periods exist starts it - the next night, or at once by hand through B-18.
+  The same goes for one that another running year blocks
+- **A run with nothing to do leaves no trace** — 365 entries a year would bury the one that counts
 
 ## Importing the draws
 
@@ -272,6 +273,8 @@ that and says so when a year begins at another time, but nothing enforces it.
 - **It is switched off until `LOTTERY_IMPORT=true`.** No terms of use were found for the
   interface, and its `robots.txt` excludes automated access. Whether it may be used has to be
   settled with Lotto Hessen first
+- **The `clock` container of B-20 does it as well**, awake at those two times. Asking every minute
+  whether it is half past eight yet was the same work 10,000 times a week
 - **"Once" is recorded before the request goes out**, in `draw_import`. A crash in between costs
   that draw its import; asking a stranger's server again and again would be worse
 - **Quotes are no read model.** They stand in no event, and a rebuild leaves them alone: what
@@ -459,7 +462,7 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 712 test methods (302 unit, 410 integration), which PHPUnit reports as 768 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 722 test methods (308 unit, 414 integration), which PHPUnit reports as 787 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
 | [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 31 paths, 36 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
@@ -507,8 +510,8 @@ mainly the infrastructure that is usable for the base version, not the domain lo
 | B-29 | `PUT /admin/tipp-years/{id}/payout` | `CorrectPayoutHandler` | — |
 | B-18 | `PUT /admin/tipp-years/{id}/status` | `ChangeTippYearStatusHandler` | — |
 | B-19 | `PUT /admin/tipp-years/{id}/successor` | `AssignSuccessorHandler` | — |
-| B-20 | `bin/turn-of-year` | `TurnOfYearHandler` | — |
-| B-32 | `bin/import-draws`, `GET /admin/tipp-years/{id}/draw-quotes` | `RecordDrawHandler` | `GetDrawQuotesHandler` |
+| B-20 | `bin/run-due`, `bin/turn-of-year` | `TurnOfYearHandler` | — |
+| B-32 | `bin/run-due`, `bin/import-draws`, `GET /admin/tipp-years/{id}/draw-quotes` | `RecordDrawHandler` | `GetDrawQuotesHandler` |
 | B-14 | `POST`/`GET /admin/tipp-years/{id}/bet-periods` | `CreateBetPeriodHandler` | `GetBetPeriodsHandler` |
 | B-21 | `POST`/`GET /admin/participants` | `CreateParticipantHandler` | `GetParticipantsHandler` |
 | B-25 | `PUT /admin/participants/{id}`, `…/status` | `RenameParticipantHandler`, `ChangeParticipantStatusHandler` | — |
@@ -620,8 +623,8 @@ one.
 
 ## Tests
 
-712 test methods (302 unit across 29 files, 410 integration across 35 files), which PHPUnit
-reports as 768 tests because a data provider counts each of its data sets. The integration
+722 test methods (308 unit across 30 files, 414 integration across 35 files), which PHPUnit
+reports as 787 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 
