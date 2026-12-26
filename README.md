@@ -158,7 +158,7 @@ that subject, so no attribute has to be set in the realm by hand.
 | `GET /admin/tipp-years/{id}/draw-quotes` | B-32 the imported quotes, which count for nothing until B-09 books them |
 | `GET` / `POST /admin/tipp-years` | B-10 tipp years |
 | `PUT /admin/tipp-years/{id}/status` | B-18 set the status — every transition, but only one running year |
-| `PUT /admin/tipp-years/{id}/successor` | B-19 set or remove the year that follows — `bin/turn-of-year` makes the change (B-20) |
+| `PUT /admin/tipp-years/{id}/successor` | B-19 set or remove the year that follows — the `clock` container makes the change (B-20) |
 | `GET` / `POST /admin/tipp-years/{id}/bet-periods` | B-14 bet periods |
 | `POST /admin/tipp-years/{id}/members` | B-11 add participants |
 | `POST /admin/tipp-years/{id}/tickets` | B-12 submit the ticket |
@@ -346,10 +346,10 @@ the full stack.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 29 files, 302 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 35 files, 410 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 30 files, 308 test methods — domain logic, value objects, JWT, HTTP helpers | none |
+| `tests/Integration` | 35 files, 414 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-712 test methods, which PHPUnit reports as **768 tests** — a data provider counts each of its
+722 test methods, which PHPUnit reports as **787 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite
@@ -358,7 +358,7 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 
 - **PHPStan level 10** on `src`, clean (`phpstan.neon`, `treatPhpDocTypesAsCertain: false`)
 - **PSR-12**, `declare(strict_types=1);` in every file
-- 224 files under `src/`, one class per file
+- 226 files under `src/`, one class per file
 
 ## Dependencies
 

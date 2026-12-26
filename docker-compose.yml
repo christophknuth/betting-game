@@ -33,46 +33,24 @@ services:
     networks:
       - betting-game-network
 
-  # B-20: ends an expired tipp year and starts its successor.
+  # What happens without anybody there to ask for it: a tipp year ends (B-20), a
+  # draw is published (B-32).
   #
   # A loop rather than cron: one line to run, its output is the container's log,
-  # and nothing needs root. Every hour, so that a missed run costs an hour; after
-  # a failure within a minute - on the first start the database is still coming
-  # up and `php` has yet to migrate it.
-  scheduler:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.php
-    container_name: betting-game-scheduler
-    init: true
-    restart: unless-stopped
-    volumes:
-      - .:/var/www/html
-    environment:
-      - APP_ENV=development
-      - DB_HOST=db
-      - DB_PORT=3306
-      - DB_DATABASE=betting_game
-      - DB_USERNAME=root
-      - DB_PASSWORD=secret
-      # The php container does that
-      - MIGRATE_ON_START=0
-    command: ["sh", "-c", "while :; do php bin/turn-of-year && sleep 3600 || sleep 60; done"]
-    depends_on:
-      - php
-    networks:
-      - betting-game-network
-
-  # B-32: fetches draws and quotes from the lottery company. Switched off unless
-  # LOTTERY_IMPORT=true stands in .env, because it calls somebody else's server.
+  # and nothing needs root. It sleeps until the next appointment - five past
+  # midnight, and with the import half past eight on the day of a draw and noon the
+  # day after - instead of asking every minute. A start looks at once and so makes
+  # up for what was missed; after a failure it tries again within a minute, which
+  # the first start needs: the database is still coming up and `php` has yet to
+  # migrate it.
   #
-  # Every minute, because half past eight is a point in time; what is due and
-  # whether it was asked for already is in the database, not in this loop.
-  importer:
+  # The import is switched off unless LOTTERY_IMPORT=true stands in .env, because
+  # it calls somebody else's server.
+  clock:
     build:
       context: .
       dockerfile: docker/Dockerfile.php
-    container_name: betting-game-importer
+    container_name: betting-game-clock
     init: true
     restart: unless-stopped
     volumes:
@@ -89,7 +67,7 @@ services:
       - LOTTERY_QUOTES_AT=${LOTTERY_QUOTES_AT:-12:00}
       # The php container does that
       - MIGRATE_ON_START=0
-    command: ["sh", "-c", "while :; do php bin/import-draws; sleep 60; done"]
+    command: ["sh", "-c", "while :; do from=$$(date +%s); php bin/run-due && sleep $$(php bin/run-due --next=$$from) || sleep 60; done"]
     depends_on:
       - php
     networks:

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BettingGame\Infrastructure\DI;
 
+use BettingGame\Application\Clock\Timetable;
 use BettingGame\Application\Command;
 use BettingGame\Application\Import\ImportSchedule;
 use BettingGame\Application\Import\LotteryResults;
@@ -45,6 +46,7 @@ use BettingGame\Infrastructure\Persistence\FeeRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantRepository;
 use BettingGame\Infrastructure\Persistence\TicketRepository;
 use BettingGame\Infrastructure\Persistence\TippYearRepository;
+use BettingGame\Presentation\Console\ClockRun;
 use BettingGame\Presentation\Console\DrawImportRun;
 use BettingGame\Presentation\Console\TurnOfYearRun;
 use BettingGame\Presentation\Controller;
@@ -351,6 +353,31 @@ final class Container
             // The clock's ways in (B-20, B-32), beside HTTP's
             TurnOfYearRun::class => \DI\autowire(),
             DrawImportRun::class => \DI\autowire(),
+
+            // Both ask for the import only where it is switched on. Its schedule
+            // refuses a time that is none, and a typo in a setting nobody uses
+            // must not keep a tipp year from ending.
+            Timetable::class => static function (PsrContainerInterface $c): Timetable {
+                $settings = $c->get(Config::class);
+                assert($settings instanceof Config);
+
+                $schedule = $settings->bool('lottery.import') ? $c->get(ImportSchedule::class) : null;
+                assert($schedule === null || $schedule instanceof ImportSchedule);
+
+                return new Timetable($schedule);
+            },
+            ClockRun::class => static function (PsrContainerInterface $c): ClockRun {
+                $settings = $c->get(Config::class);
+                assert($settings instanceof Config);
+
+                $turnOfYear = $c->get(TurnOfYearRun::class);
+                assert($turnOfYear instanceof TurnOfYearRun);
+
+                $imports = $settings->bool('lottery.import') ? $c->get(DrawImportRun::class) : null;
+                assert($imports === null || $imports instanceof DrawImportRun);
+
+                return new ClockRun($turnOfYear, $imports);
+            },
         ]);
 
         return new PsrContainer($builder->build());

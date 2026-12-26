@@ -6,6 +6,21 @@ what was changed when, and why.
 
 ---
 
+## One clock instead of two loops (2026-12-26)
+
+`scheduler` asked every hour whether a tipp year was over, `importer` every minute whether it was
+half past eight: some 10,000 runs a week for the eleven that can matter. One container, `clock`, does
+both now. `bin/run-due` does what is due, and `Timetable` says how long to sleep until the next
+appointment. The rules of B-20 and B-32 are the same, and both scripts can still be run by hand.
+
+Two things are different. The year ends at midnight in Germany and no longer at midnight UTC, an hour
+or two later. And a successor whose bet periods were missing starts the night after they were added
+instead of within the hour; an administrator can start it at once (B-18).
+
+**On a running stack** the two old containers have to go: `docker-compose up -d --remove-orphans`.
+
+---
+
 ## Draws are fetched from Lotto Hessen (2026-12-24)
 
 **B-32, `bin/import-draws`.** An `importer` container asks Lotto Hessen for the numbers at 20:30 on

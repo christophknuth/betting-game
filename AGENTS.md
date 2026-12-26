@@ -186,6 +186,7 @@ src/                              one class per file
 ├── Application/
 │   ├── Command/                  commands + handlers, CommandResult, Transaction
 │   ├── Query/                    queries + handlers, QueryResult
+│   ├── Clock/                   Timetable: when the `clock` service has to look again
 │   ├── Import/                   what B-32 fetches, when, and the interface it comes through
 │   └── Projection/               ProjectionManager, Projector, ProjectionStatus
 ├── Infrastructure/
@@ -203,11 +204,12 @@ src/                              one class per file
 │   ├── Http/                     Kernel, Request, JsonResponse, Input, Authorization,
 │   │                             ErrorMapper
 │   ├── Router/                   Router (FastRoute)
-│   └── Console/                  TurnOfYearRun (B-20), DrawImportRun (B-32) — what no request brings
+│   └── Console/                  ClockRun, TurnOfYearRun (B-20), DrawImportRun (B-32) — what no request brings
 └── Support/                      Row (typed access to DB rows), SchemaOutOfDateException
 
 bin/migrate                       applies database/migrations/ (part of a version switch)
-bin/turn-of-year                  B-20: ends an expired year, starts its successor (hourly)
+bin/run-due                       what the `clock` service runs: both of these, when they are due
+bin/turn-of-year                  B-20: ends an expired year, starts its successor
 bin/import-draws                  B-32: fetches numbers and quotes, once per draw (off by default)
 tests/Unit/                       without a database
 tests/Integration/                needs MariaDB, otherwise skips itself
@@ -557,9 +559,13 @@ tables, a route without the `command` flag, a controller method with
 
 ### The running stack
 
-- **The `scheduler` container works on the development database too.** A running tipp year whose
-  end lies in the past is `closed` within the hour (B-20). Whoever sets one up by hand to try
-  something out has to expect that; `docker-compose stop scheduler` keeps it as it is.
+- **The `clock` container works on the development database too.** A running tipp year whose
+  end lies in the past is `closed` the next night, and whenever that container starts (B-20).
+  Whoever sets one up by hand to try something out has to expect that; `docker-compose stop
+  clock` keeps it as it is.
+- **Something new that is due at a time belongs into `ClockRun`, and its moment into
+  `Timetable`.** The container sleeps until the next appointment it knows of. Work without one
+  is done with the next that happens to come, up to a day late.
 - **Volumes survive every schema and realm change.** `database/schema.sql` is read only into an
   empty data directory, `keycloak/realm-export.json` only while the realm does not exist yet.
   After `restart`, `up -d` or `down` without `-v`, a change to either has no effect, and the

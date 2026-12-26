@@ -6,14 +6,11 @@
  *
  *     docker-compose exec php php bin/turn-of-year
  *
- * Meant to be run by a clock - the `scheduler` service does, every hour - and
- * safe to run at any time, as often as you like and several at once: what has
- * been done is not due any more.
+ * For doing it by hand: the `clock` service does it every night, as part of
+ * `bin/run-due`. Safe to run at any time, as often as you like and several at
+ * once - what has been done is not due any more.
  *
- * Every hour rather than at midnight, because a run that is missed then costs
- * an hour and not a year.
- *
- * Exits 1 when something failed. The next run tries again by itself.
+ * Exits 1 when something failed.
  */
 
 declare(strict_types=1);
