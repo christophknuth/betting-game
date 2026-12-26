@@ -455,21 +455,34 @@ frontend under `localhost:8090`. If Keycloak is unreachable altogether, the API 
 
 ## Production
 
-1. Set strong passwords (`KEYCLOAK_ADMIN_PASSWORD`)
-2. Enable HTTPS – your own certificate, or behind a reverse proxy (Caddy)
-3. An external PostgreSQL instance instead of the container database
-4. Back the realm up:
-   `docker-compose exec keycloak /opt/keycloak/bin/kc.sh export --file /tmp/realm-backup.json`
-5. Set `KEYCLOAK_ISSUER` to the public URL. This does not only apply behind a reverse proxy —
-   it applies everywhere the browser and the API reach Keycloak under different addresses,
-   so in the local Compose stack too
-6. Set `KEYCLOAK_AUDIENCE` as soon as the client's mappers deliver a reliable `aud` — the
-   check is deliberately off, because with the wrong value it locks everyone out
+The production stack brings no Keycloak. It uses a server you already run, named in `.env`:
+
+| Variable | |
+|---|---|
+| `PUBLIC_KEYCLOAK_URL` | the server as the browser sees it, over HTTPS and without a slash at the end |
+| `KEYCLOAK_REALM` | the realm, `betting-game` unless set |
+| `KEYCLOAK_FRONTEND_CLIENT_ID` | the client the browser signs in with, `betting-game-frontend` unless set |
+| `KEYCLOAK_URL` | only if the application's container has to reach the server under another address |
+
+The realm needs:
+
+- **The client**, public, with *Standard flow* on. *Valid redirect URIs* is the address of the
+  application followed by `/*`, *Web origins* the address alone.
+- **Its default client scopes**: `basic` for `sub`, `email`, `profile`, and `roles` for the role
+  below.
+- **The realm role `admin`**, given to whoever administers the syndicate. Participants need no role
+  and no `participant_id`; they register themselves.
+
+The address in a token's `iss` is compared with `PUBLIC_KEYCLOAK_URL` character by character. If
+every login ends in a `401`, look there first.
+
+`KEYCLOAK_AUDIENCE` is deliberately off, because with the wrong value it locks everyone out.
+Setting it takes a mapper that delivers a reliable `aud`, and an entry of its own in the Compose file.
 
 ### A realm that sends mails
 
-The production stack imports no realm, and a realm that already exists takes nothing from the
-export. Both are set up once in the admin console, in the realm `betting-game`. Keep the order:
+A realm that already exists takes nothing from the export. It is set up once in the admin console.
+Steps 2 to 6 apply to the whole realm, so also to other applications that use it. Keep the order:
 with *Verify email* on and no working mail server, nobody new gets in.
 
 1. *Clients → betting-game-frontend → Client scopes → Add client scope*: `basic`, as *Default*, if
