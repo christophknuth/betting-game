@@ -58,6 +58,17 @@
         Tippjahr beitreten — dein Zugang bleibt derselbe, es ist nichts weiter einzurichten.
       </p>
 
+      <!-- B-33: said before it happens. The API takes no address the realm has
+           not verified, and then there is nothing to say here either. -->
+      <p
+        v-if="authStore.email && authStore.emailVerified"
+        class="state note"
+      >
+        Deine E-Mail-Adresse <strong>{{ authStore.email }}</strong> wird für Benachrichtigungen
+        der Tippgemeinschaft gespeichert. Sehen kann sie nur der Administrator, und er entfernt
+        sie auf Wunsch wieder.
+      </p>
+
       <CommandFeedback :command="command" />
     </form>
   </div>

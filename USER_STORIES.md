@@ -166,6 +166,7 @@ in this order.
 | **B-18** | As an **administrator** I want to set the status of a tipp year, so that I can start it, end it and correct a wrong booking. | `PUT /admin/tipp-years/{id}/status` | **TippYear** | 🟢 |
 | **B-21** | As an **administrator** I want to create a participant and see the existing ones, so that I can add them to a tipp year. | `POST`/`GET /admin/participants` | **Participant** | 🟢 |
 | **B-25** | As an **administrator** I want to correct a participant's name and record that somebody no longer plays, so that the roster matches the syndicate without losing what has been booked. | `PUT /admin/participants/{id}`, `PUT /admin/participants/{id}/status` | **Participant** | 🟢 |
+| **B-33** | As an **administrator** I want to keep the e-mail address of a participant, so that they can be written to. | `PUT /admin/participants/{id}/email` | **ParticipantContact** | 🟢 |
 
 **Acceptance criteria:**
 
@@ -214,6 +215,12 @@ in this order.
 - B-25: an inactive participant is on **no new ticket** and is not billed for one, although their membership stays. Tickets already handed in keep their row and their fee, and somebody reactivated is on the next one again. They share in the draws of the tickets they were on, see B-13
 - B-25: an inactive participant is refused by **B-11** (`409`) and left out of `GET /admin/participants?active=true`, which is what the pickers ask for. The roster itself shows everybody — otherwise nobody could be brought back
 - B-25: `isActive` is required on the status route. A body without it would deactivate somebody by default, which is not a request anybody made
+- B-33: whoever registers (E1-01) brings the address of their account along, **if the realm has verified it**. Anybody can create an account with somebody else's address. The registration page names the address before it is stored, and without a usable one the registration works all the same
+- B-33: the administrator can enter, change and remove it at any time, for participants without an account as well. `400` on something that is no address, `404` on an unknown participant
+- B-33: **no address means no mail.** Removing it is how somebody opts out
+- B-33: **the address stands in no event**, in no command log and in no answer but the administrator's roster. The event log cannot forget, and an address has to be gone once it is removed. The history of commands still says who changed the address of whom, and when
+- B-33: a rebuild of the read models leaves the addresses alone
+- B-33: nothing is sent yet. This is where the notifications will get their addresses from
 
 ## Turn of the year
 
@@ -462,9 +469,9 @@ model.
 
 | Area | Effect |
 |---|---|
-| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 722 test methods (308 unit, 414 integration), which PHPUnit reports as 787 tests |
+| Tests | Domain and infrastructure tests stay; sport-specific tests move to E2. Currently 736 test methods (311 unit, 425 integration), which PHPUnit reports as 809 tests |
 | `demo/` | The read-only demo for Prediction/Result disappeared with the change of course and has not been replaced |
-| [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 31 paths, 36 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
+| [betting_game_api.yaml](betting_game_api.yaml) | Rewritten onto the base version (v2.6.0, 32 paths, 37 operations; `/health` is deliberately absent). The sport-driven v1.1 is ready as [betting_game_api_e2_sports.yaml](betting_game_api_e2_sports.yaml) for E2 |
 | PHPStan level 10, PSR-12 | Unchanged and still met |
 
 ---
@@ -473,7 +480,7 @@ model.
 
 | Stage | Stories | Done |
 |---|---|---|
-| Base | 31 | **31** — all |
+| Base | 32 | **32** — all |
 | E1 | 9 | 1 — E1-01 (self-registration) |
 | E2 | 7 | partly present, but no longer routed |
 | Operations | 4 | **4** — all |
@@ -515,6 +522,7 @@ mainly the infrastructure that is usable for the base version, not the domain lo
 | B-14 | `POST`/`GET /admin/tipp-years/{id}/bet-periods` | `CreateBetPeriodHandler` | `GetBetPeriodsHandler` |
 | B-21 | `POST`/`GET /admin/participants` | `CreateParticipantHandler` | `GetParticipantsHandler` |
 | B-25 | `PUT /admin/participants/{id}`, `…/status` | `RenameParticipantHandler`, `ChangeParticipantStatusHandler` | — |
+| B-33 | `PUT /admin/participants/{id}/email` | `SetParticipantEmailHandler`, `RegisterParticipantHandler` | `GetParticipantsHandler` |
 
 Handlers return a `CommandResult` respectively a `QueryResult`; commands answer with `202`,
 queries with `200`. The response's `commandId` is by now the primary key in `command_log`
@@ -623,8 +631,8 @@ one.
 
 ## Tests
 
-722 test methods (308 unit across 30 files, 414 integration across 35 files), which PHPUnit
-reports as 787 tests because a data provider counts each of its data sets. The integration
+736 test methods (311 unit across 30 files, 425 integration across 36 files), which PHPUnit
+reports as 809 tests because a data provider counts each of its data sets. The integration
 tests need a database and skip themselves when none is reachable — so `make test` stays green
 without one too.
 

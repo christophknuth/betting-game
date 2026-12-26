@@ -6,6 +6,17 @@ what was changed when, and why.
 
 ---
 
+## Participants have an e-mail address (2026-12-26)
+
+**B-33, `PUT /admin/participants/{id}/email`.** The first half of notifications by mail: somewhere to
+send them. A registration brings the account's address along if Keycloak has verified it, and an
+administrator enters, changes and removes addresses in the roster. Nothing is sent yet.
+
+The address stands in no event and no log, because it has to be gone once somebody asks for that.
+Migration `0011` adds `participant_contact`.
+
+---
+
 ## One clock instead of two loops (2026-12-26)
 
 `scheduler` asked every hour whether a tipp year was over, `importer` every minute whether it was

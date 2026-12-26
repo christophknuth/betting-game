@@ -204,6 +204,22 @@ final class Input
     }
 
     /**
+     * A text or an explicit `null`, for the same reason as `intOrNull()`.
+     *
+     * @param array<string, mixed> $data
+     *
+     * @throws InvalidInputException
+     */
+    public static function stringOrNull(array $data, string $key): ?string
+    {
+        if (!array_key_exists($key, $data)) {
+            throw new InvalidInputException("$key is required and must be a string or null");
+        }
+
+        return $data[$key] === null ? null : self::string($data, $key);
+    }
+
+    /**
      * @param array<string, mixed> $data
      *
      * @throws InvalidInputException

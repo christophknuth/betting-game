@@ -3,8 +3,8 @@
 How the application is built, and why. The domain is in
 [USER_STORIES.md](USER_STORIES.md), the working guide in [AGENTS.md](AGENTS.md).
 
-State: expansion stage base, fully implemented — 32 domain stories, 4 operations stories,
-37 routes.
+State: expansion stage base, fully implemented — 33 domain stories, 4 operations stories,
+38 routes.
 
 ---
 
@@ -188,7 +188,7 @@ useful nonetheless — that is where a retry looks up what the first attempt pro
 
 ## 4. Class map
 
-226 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
+231 files under `src/`, one class per file, PSR-4 mapping 1:1 onto the namespace structure.
 The namespace root is historically `BettingGame\`, despite the lotto domain.
 
 ### Domain (`src/Domain/`)
@@ -196,9 +196,9 @@ The namespace root is historically `BettingGame\`, despite the lotto domain.
 | Directory | Contents |
 |---|---|
 | `Model/` | 7 aggregates — `TippYear`, `BetPeriod`, `BetRow`, `Ticket`, `Draw`, `Fee`, `Participant` — plus the trait `RecordsEvents` |
-| `ValueObject/` | `LottoNumbers`, `Superzahl`, `DateRange`, `EvenSplit`, `WinningClass`, `TippYearStatus`, `DisplayName` |
+| `ValueObject/` | `LottoNumbers`, `Superzahl`, `DateRange`, `EvenSplit`, `WinningClass`, `TippYearStatus`, `DisplayName`, `EmailAddress` |
 | `Event/` | `DomainEvent` + 21 concrete events |
-| `Repository/` | 11 interfaces + `RecordedEvent` |
+| `Repository/` | 12 interfaces + `RecordedEvent` |
 | `Service/` | `WinningsDistribution` |
 | `Exception/` | `DomainException` + 6 classes under it |
 
@@ -240,7 +240,7 @@ live in the schema, not in code. Without it the application layer would have to 
 
 | Directory | Contents |
 |---|---|
-| `Command/` | 19 commands + handlers, `CommandResult`, `CommandContext`, `Transaction` |
+| `Command/` | 20 commands + handlers, `CommandResult`, `CommandContext`, `Transaction` |
 | `Query/` | 16 queries + handlers, `QueryResult` |
 | `Import/` | `ImportSchedule`, `LotteryResults` — what B-32 needs from outside, and when |
 | `Clock/` | `Timetable` — when the `clock` container has to look again |
@@ -261,6 +261,7 @@ throw domain exceptions.
 | B-29 | `CorrectPayout` | — |
 | B-31 | `CorrectTicket` | — |
 | B-19 / B-20 | `AssignSuccessor`, `TurnOfYear` | — |
+| B-33 | `SetParticipantEmail` | `GetParticipants` |
 | B-32 | `RecordDraw` | `GetDrawQuotes` |
 | OPS-01 / OPS-03 | — | `GetCommandStatus`, `GetAuditTrail` |
 
@@ -273,7 +274,7 @@ throw domain exceptions.
 | `Config/` | `Config` — typed access to the config array |
 | `DI/` | `Container` (PHP-DI), `PsrContainer` (PSR-11) |
 | `EventStore/` | `PdoEventStore` |
-| `Persistence/` | `Db` + 10 repositories, `EventSourcedRepository` as the base, `Migrator`/`Migration` |
+| `Persistence/` | `Db` + 11 repositories, `EventSourcedRepository` as the base, `Migrator`/`Migration` |
 | `Projection/` | 7 projectors, one per read model |
 | `Lottery/` | `LottoHessen` — reads the published numbers and quotes (B-32) |
 | `Logging/` | `LoggerFactory` (Monolog, PSR-3) |

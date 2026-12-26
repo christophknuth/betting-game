@@ -8,6 +8,7 @@ export const useAuthStore = defineStore('auth', () => {
   const participantId = ref(null)
   const username = ref(null)
   const email = ref(null)
+  const emailVerified = ref(false)
   const roles = ref([])
   const subject = ref(null)
   const keycloakInitialized = ref(false)
@@ -84,6 +85,7 @@ export const useAuthStore = defineStore('auth', () => {
       participantId.value = userInfo.participantId || null
       username.value = userInfo.username
       email.value = userInfo.email
+      emailVerified.value = userInfo.emailVerified === true
       roles.value = userInfo.roles
       subject.value = userInfo.subject
     }
@@ -143,6 +145,7 @@ export const useAuthStore = defineStore('auth', () => {
       participantId.value = null
       username.value = null
       email.value = null
+      emailVerified.value = false
       roles.value = []
       subject.value = null
       registration.value = null
@@ -163,6 +166,7 @@ export const useAuthStore = defineStore('auth', () => {
     participantId,
     username,
     email,
+    emailVerified,
     roles,
     subject,
     registration,

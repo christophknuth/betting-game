@@ -41,7 +41,8 @@ final class RegistrationController
         return JsonResponse::accepted(
             $this->register->handle(new RegisterParticipantCommand(
                 Authorization::subject($request),
-                Input::string($body, 'displayName')
+                Input::string($body, 'displayName'),
+                Authorization::verifiedEmail($request)
             ))->toArray()
         );
     }

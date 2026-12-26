@@ -93,6 +93,9 @@
             Anzeigename
           </th>
           <th scope="col">
+            E-Mail
+          </th>
+          <th scope="col">
             Status
           </th>
           <th scope="col">
@@ -144,6 +147,48 @@
             </form>
             <template v-else>
               {{ participant.displayName }}
+            </template>
+          </td>
+
+          <!-- B-33 -->
+          <td>
+            <form
+              v-if="emailId === participant.participantId"
+              class="rename"
+              @submit.prevent="saveEmail(participant)"
+            >
+              <input
+                ref="emailField"
+                v-model="emailDraft"
+                type="email"
+                maxlength="254"
+                :aria-label="`E-Mail-Adresse von ${participant.displayName}`"
+              >
+              <button
+                class="btn-primary"
+                :disabled="!emailChanged(participant) || running(participant)"
+                type="submit"
+              >
+                Speichern
+              </button>
+              <button
+                class="btn-link"
+                type="button"
+                @click="stopEditingEmail"
+              >
+                Abbrechen
+              </button>
+            </form>
+            <template v-else>
+              {{ participant.email ?? '–' }}
+              <button
+                class="btn-link"
+                type="button"
+                :aria-label="`E-Mail-Adresse von ${participant.displayName} ${participant.email ? 'ändern' : 'eintragen'}`"
+                @click="startEditingEmail(participant)"
+              >
+                {{ participant.email ? 'ändern' : 'eintragen' }}
+              </button>
             </template>
           </td>
 
@@ -212,6 +257,10 @@
       Anteile vergangener Jahre. <strong>Deaktiviert</strong> heißt „spielt nicht mehr mit" —
       er wird keinem Tippjahr mehr angeboten, alles Gebuchte bleibt.
     </p>
+    <p class="state note">
+      Die <strong>E-Mail-Adresse</strong> sieht nur die Verwaltung. Möchte jemand nicht
+      angeschrieben werden, das Feld leeren und speichern — dann ist sie gelöscht.
+    </p>
   </div>
 </template>
 
@@ -279,14 +328,16 @@ function startEditing(participant) {
   editingId.value = participant.participantId
   editingName.value = participant.displayName
 
-  // The field appears with the click, so the focus has to wait for it - and
-  // whoever pressed "umbenennen" wants to type, not to click again. A ref
-  // inside v-for collects into an array, even where only one row renders it.
-  nextTick(() => {
-    const field = renameField.value
+  focusWhenThere(renameField)
+}
 
-    ;(Array.isArray(field) ? field[0] : field)?.focus()
-  })
+/**
+ * The field appears with the click, so the focus has to wait for it - and
+ * whoever pressed the button wants to type, not to click again. A ref inside
+ * v-for collects into an array, even where only one row renders it.
+ */
+function focusWhenThere(field) {
+  nextTick(() => [field.value].flat()[0]?.focus())
 }
 
 function stopEditing() {
@@ -323,6 +374,50 @@ async function rename(participant) {
 
   notifications.success(`${participant.displayName} heißt jetzt ${editingName.value.trim()}.`)
   stopEditing()
+  await reload()
+}
+
+// --- B-33: the address ---
+
+const emailId = ref(null)
+const emailDraft = ref('')
+const emailField = useTemplateRef('emailField')
+
+function startEditingEmail(participant) {
+  emailId.value = participant.participantId
+  emailDraft.value = participant.email ?? ''
+
+  focusWhenThere(emailField)
+}
+
+function stopEditingEmail() {
+  emailId.value = null
+  emailDraft.value = ''
+}
+
+const emailChanged = participant => emailDraft.value.trim() !== (participant.email ?? '')
+
+async function saveEmail(participant) {
+  if (!emailChanged(participant)) {
+    return
+  }
+
+  const email = emailDraft.value.trim() || null
+  const cmd = commandFor(participant)
+  const accepted = await cmd.run(
+    key => api.admin.setParticipantEmail(participant.participantId, { email }, key)
+  )
+
+  if (!accepted) {
+    notifications.error(cmd.error)
+
+    return
+  }
+
+  notifications.success(
+    `E-Mail-Adresse von ${participant.displayName} ${email ? 'gespeichert' : 'gelöscht'}.`
+  )
+  stopEditingEmail()
   await reload()
 }
 

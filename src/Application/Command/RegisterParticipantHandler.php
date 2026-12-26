@@ -6,8 +6,10 @@ namespace BettingGame\Application\Command;
 
 use BettingGame\Domain\Exception\BusinessRuleViolationException;
 use BettingGame\Domain\Model\Participant;
+use BettingGame\Domain\Repository\ParticipantContactRepositoryInterface;
 use BettingGame\Domain\Repository\ParticipantRepositoryInterface;
 use BettingGame\Domain\ValueObject\DisplayName;
+use BettingGame\Domain\ValueObject\EmailAddress;
 
 /**
  * E1-01: a signed-in account asks to play.
@@ -21,11 +23,16 @@ use BettingGame\Domain\ValueObject\DisplayName;
  * somebody else's name. And it does not touch Keycloak - the realm decides who
  * gets a login, this decides who plays, and keeping the two apart is what
  * allows an account to exist without a participant and the other way round.
+ *
+ * The address comes along if the realm has verified it (B-33). Having none is
+ * no reason to turn somebody away.
  */
 final class RegisterParticipantHandler
 {
     public function __construct(
-        private ParticipantRepositoryInterface $participants
+        private ParticipantRepositoryInterface $participants,
+        private ParticipantContactRepositoryInterface $contacts,
+        private Transaction $transaction
     ) {
     }
 
@@ -49,7 +56,10 @@ final class RegisterParticipantHandler
             new DisplayName($command->displayName)
         );
 
-        $this->participants->save($participant);
+        $this->transaction->run(function () use ($participant, $command): void {
+            $this->participants->save($participant);
+            $this->contacts->saveEmail($participant->id(), EmailAddress::tryFrom($command->verifiedEmail));
+        });
 
         return CommandResult::accepted(
             $participant->id(),

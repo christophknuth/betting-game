@@ -111,7 +111,7 @@ A rejected unique key is a business rule saying no — not a database error.
 
 ## Endpoints
 
-37 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
+38 routes. The story IDs refer to [USER_STORIES.md](USER_STORIES.md).
 
 ### Participant — read only
 
@@ -148,6 +148,7 @@ that subject, so no attribute has to be set in the realm by hand.
 | `GET` / `POST /admin/participants` | B-21 list and create participants (`?status=` filters) |
 | `PUT /admin/participants/{id}` | B-25 correct the display name |
 | `PUT /admin/participants/{id}/status` | B-25 set active or inactive — there is no delete |
+| `PUT /admin/participants/{id}/email` | B-33 enter, change or remove the e-mail address |
 | `PUT /admin/participants/{id}/bet-row` | B-06 assign a bet row |
 | `GET /admin/bet-periods/{id}/bet-rows` | B-06 who has a row for the period, and which |
 | `GET /admin/fees` | B-07 the fee situation |
@@ -260,7 +261,7 @@ A complete run from an empty tipp year to the distribution is in
 
 ## Data model
 
-23 tables in [database/schema.sql](database/schema.sql) — which is read into an **empty**
+24 tables in [database/schema.sql](database/schema.sql) — which is read into an **empty**
 database only. An existing one is brought up to date by
 [database/migrations/](database/migrations/README.md), applied with `bin/migrate` — by hand
 as part of a version switch, and by the container's entrypoint before the server starts.
@@ -278,6 +279,9 @@ as part of a version switch, and by the container's entrypoint before the server
 
 **Import (2):** `draw_import` — which draw was asked about and what came of it; `draw_quote` —
 the published quotes, a suggestion until an administrator books them (B-32).
+
+**Contacts (1):** `participant_contact` — e-mail addresses (B-33). They stand in no event, so that
+they can be erased, and a rebuild does not touch them.
 
 The `user` table dates from before Keycloak and is no longer written by any projector;
 identities live in the realm.
@@ -346,10 +350,10 @@ the full stack.
 
 | Suite | Scope | Prerequisite |
 |---|---|---|
-| `tests/Unit` | 30 files, 308 test methods — domain logic, value objects, JWT, HTTP helpers | none |
-| `tests/Integration` | 35 files, 414 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
+| `tests/Unit` | 30 files, 311 test methods — domain logic, value objects, JWT, HTTP helpers | none |
+| `tests/Integration` | 36 files, 425 test methods — repositories, command flows, HTTP chain, projection rebuild | MariaDB |
 
-722 test methods, which PHPUnit reports as **787 tests** — a data provider counts each of its
+736 test methods, which PHPUnit reports as **809 tests** — a data provider counts each of its
 data sets separately.
 
 The integration tests **skip themselves** when no database is reachable. A green suite
@@ -358,7 +362,7 @@ Start the test database: `make test-db-start`, remove it again: `make test-db-st
 
 - **PHPStan level 10** on `src`, clean (`phpstan.neon`, `treatPhpDocTypesAsCertain: false`)
 - **PSR-12**, `declare(strict_types=1);` in every file
-- 226 files under `src/`, one class per file
+- 231 files under `src/`, one class per file
 
 ## Dependencies
 

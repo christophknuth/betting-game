@@ -205,6 +205,13 @@ all.
 The claim keeps its place: it is checked first, costs no query, and the seeded users above
 still carry it. What it no longer is, is the only way in.
 
+### The e-mail address is taken only if it is verified (B-33)
+
+A registration stores the token's `email`, provided `email_verified` is `true`. Both come from
+the built-in scope `email`. The realm does not verify addresses at the moment
+(`verifyEmail: false`), so accounts people create themselves bring none along until it does. An
+administrator can enter one in the roster.
+
 ### One client scope in the realm export deletes the built-in ones
 
 > This trap made the realm unusable between the change of course and 2026-07-29. Anyone

@@ -74,6 +74,7 @@ describe('auth store', () => {
       keycloakService.getUserInfo.mockReturnValue({
         username: 'jane',
         email: 'jane@example.com',
+        emailVerified: true,
         roles: ['user', 'admin'],
         participantId: 7,
         subject: 'sub-1'
@@ -85,6 +86,7 @@ describe('auth store', () => {
       expect(isAuth).toBe(true)
       expect(store.isAuthenticated).toBe(true)
       expect(store.participantId).toBe(7)
+      expect(store.emailVerified).toBe(true)
       expect(store.isAdmin()).toBe(true)
     })
 

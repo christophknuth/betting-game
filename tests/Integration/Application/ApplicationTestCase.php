@@ -26,6 +26,7 @@ use BettingGame\Application\Command\RecordDrawWinningsHandler;
 use BettingGame\Application\Command\RecordFeePaymentHandler;
 use BettingGame\Application\Command\RegisterParticipantHandler;
 use BettingGame\Application\Command\RenameParticipantHandler;
+use BettingGame\Application\Command\SetParticipantEmailHandler;
 use BettingGame\Application\Command\SettleOpenFees;
 use BettingGame\Application\Command\SubmitTicketHandler;
 use BettingGame\Application\Query\GetBetPeriodsHandler;
@@ -51,6 +52,7 @@ use BettingGame\Infrastructure\Persistence\CommandLogRepository;
 use BettingGame\Infrastructure\Persistence\DrawImportRepository;
 use BettingGame\Infrastructure\Persistence\DrawRepository;
 use BettingGame\Infrastructure\Persistence\FeeRepository;
+use BettingGame\Infrastructure\Persistence\ParticipantContactRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantRepository;
 use BettingGame\Infrastructure\Persistence\PdoTransaction;
 use BettingGame\Infrastructure\Persistence\ProjectionStateRepository;
@@ -83,6 +85,7 @@ abstract class ApplicationTestCase extends IntegrationTestCase
     protected DrawImportRepository $drawImports;
     protected FeeRepository $fees;
     protected ParticipantRepository $participants;
+    protected ParticipantContactRepository $contacts;
     protected CommandLogRepository $commandLog;
     protected ProjectionStateRepository $projectionState;
     protected PdoTransaction $transaction;
@@ -102,6 +105,7 @@ abstract class ApplicationTestCase extends IntegrationTestCase
         $this->draws = new DrawRepository($this->db, $this->eventStore, $this->projectionState);
         $this->fees = new FeeRepository($this->db, $this->eventStore, $this->projectionState);
         $this->participants = new ParticipantRepository($this->db, $this->eventStore, $this->projectionState);
+        $this->contacts = new ParticipantContactRepository($this->db);
         $this->commandLog = new CommandLogRepository($this->db);
         $this->drawImports = new DrawImportRepository($this->db);
         $this->transaction = new PdoTransaction($this->db);
@@ -152,7 +156,12 @@ abstract class ApplicationTestCase extends IntegrationTestCase
 
     protected function registerParticipant(): RegisterParticipantHandler
     {
-        return new RegisterParticipantHandler($this->participants);
+        return new RegisterParticipantHandler($this->participants, $this->contacts, $this->transaction);
+    }
+
+    protected function setParticipantEmail(): SetParticipantEmailHandler
+    {
+        return new SetParticipantEmailHandler($this->participants, $this->contacts);
     }
 
     protected function changeParticipantStatus(): ChangeParticipantStatusHandler
@@ -280,7 +289,7 @@ abstract class ApplicationTestCase extends IntegrationTestCase
 
     protected function getParticipants(): GetParticipantsHandler
     {
-        return new GetParticipantsHandler($this->participants);
+        return new GetParticipantsHandler($this->participants, $this->contacts);
     }
 
     protected function myRegistration(): GetMyRegistrationHandler

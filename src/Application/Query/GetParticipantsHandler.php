@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BettingGame\Application\Query;
 
+use BettingGame\Domain\Repository\ParticipantContactRepositoryInterface;
 use BettingGame\Domain\Repository\ParticipantRepositoryInterface;
 use BettingGame\Domain\ValueObject\ParticipantStatus;
 use BettingGame\Support\Row;
@@ -19,7 +20,8 @@ use BettingGame\Support\Row;
 final class GetParticipantsHandler
 {
     public function __construct(
-        private ParticipantRepositoryInterface $participants
+        private ParticipantRepositoryInterface $participants,
+        private ParticipantContactRepositoryInterface $contacts
     ) {
     }
 
@@ -32,12 +34,17 @@ final class GetParticipantsHandler
         // that has no members.
         $filter = $query->status === null ? null : (new ParticipantStatus($query->status))->value();
 
+        $emails = $this->contacts->emails();
+
         foreach ($this->participants->findAll($filter) as $row) {
+            $participantId = Row::int($row, 'participant_id');
             $status = Row::string($row, 'status');
 
             $participants[] = [
-                'participantId' => Row::int($row, 'participant_id'),
+                'participantId' => $participantId,
                 'displayName' => Row::string($row, 'display_name'),
+                // B-33: null means they get no mail
+                'email' => $emails[$participantId] ?? null,
                 'status' => $status,
                 // Three states, one of which is the interesting one for
                 // everything that asks "may this person play?"

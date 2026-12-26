@@ -10,6 +10,8 @@ use BettingGame\Application\Command\CreateParticipantCommand;
 use BettingGame\Application\Command\CreateParticipantHandler;
 use BettingGame\Application\Command\RenameParticipantCommand;
 use BettingGame\Application\Command\RenameParticipantHandler;
+use BettingGame\Application\Command\SetParticipantEmailCommand;
+use BettingGame\Application\Command\SetParticipantEmailHandler;
 use BettingGame\Application\Query\GetParticipantsHandler;
 use BettingGame\Application\Query\GetParticipantsQuery;
 use BettingGame\Presentation\Http\Input;
@@ -17,7 +19,7 @@ use BettingGame\Presentation\Http\JsonResponse;
 use BettingGame\Presentation\Http\Request;
 
 /**
- * B-21 and B-25: the administrator maintains the roster.
+ * B-21, B-25 and B-33: the administrator maintains the roster.
  *
  * Separate from AdminBetRowController, which writes *against* a participant -
  * this one is about the participant existing at all. Both are admin-only; a
@@ -29,6 +31,7 @@ final class AdminParticipantController
         private CreateParticipantHandler $createParticipant,
         private RenameParticipantHandler $renameParticipant,
         private ChangeParticipantStatusHandler $changeStatus,
+        private SetParticipantEmailHandler $setEmail,
         private GetParticipantsHandler $participants
     ) {
     }
@@ -78,6 +81,21 @@ final class AdminParticipantController
                 // saying to what is a mistake, not a request to deactivate
                 // somebody.
                 Input::requiredBool($body, 'isActive')
+            ))->toArray()
+        );
+    }
+
+    /**
+     * B-33
+     *
+     * @param array<string, string> $params
+     */
+    public function setEmail(Request $request, array $params): JsonResponse
+    {
+        return JsonResponse::accepted(
+            $this->setEmail->handle(new SetParticipantEmailCommand(
+                Input::pathInt($params, 'participantId'),
+                Input::stringOrNull($request->jsonBody(), 'email')
             ))->toArray()
         );
     }

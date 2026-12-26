@@ -15,6 +15,7 @@
 
 -- Drop existing tables (in correct order due to foreign keys)
 DROP TABLE IF EXISTS schema_migration;
+DROP TABLE IF EXISTS participant_contact;
 DROP TABLE IF EXISTS draw_quote;
 DROP TABLE IF EXISTS draw_import;
 DROP TABLE IF EXISTS command_log;
@@ -438,6 +439,18 @@ CREATE TABLE draw_quote (
     draw_date DATE PRIMARY KEY,
     amounts JSON NOT NULL COMMENT 'Winning class -> what one row was paid',
     fetched_at DATETIME(6) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- B-33: where a participant can be written to.
+--
+-- Beside the participant rather than a column of it: that table is a read model,
+-- and a rebuild empties it. No foreign key either, for the same reason - it
+-- would take the addresses along. And no event carries them, because the event
+-- log cannot forget and an address has to be erasable.
+CREATE TABLE participant_contact (
+    participant_id INT PRIMARY KEY COMMENT 'No foreign key: a rebuild empties participant',
+    email VARCHAR(254) NOT NULL,
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Which of database/migrations/ this database has seen (see its README.md).

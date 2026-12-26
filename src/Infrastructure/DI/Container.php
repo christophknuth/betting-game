@@ -18,6 +18,7 @@ use BettingGame\Domain\Repository\DrawImportRepositoryInterface;
 use BettingGame\Domain\Repository\DrawRepositoryInterface;
 use BettingGame\Domain\Repository\EventStoreInterface;
 use BettingGame\Domain\Repository\FeeRepositoryInterface;
+use BettingGame\Domain\Repository\ParticipantContactRepositoryInterface;
 use BettingGame\Domain\Repository\ParticipantRepositoryInterface;
 use BettingGame\Domain\Repository\TicketRepositoryInterface;
 use BettingGame\Domain\Repository\TippYearRepositoryInterface;
@@ -43,6 +44,7 @@ use BettingGame\Infrastructure\Projection;
 use BettingGame\Infrastructure\Persistence\DrawImportRepository;
 use BettingGame\Infrastructure\Persistence\DrawRepository;
 use BettingGame\Infrastructure\Persistence\FeeRepository;
+use BettingGame\Infrastructure\Persistence\ParticipantContactRepository;
 use BettingGame\Infrastructure\Persistence\ParticipantRepository;
 use BettingGame\Infrastructure\Persistence\TicketRepository;
 use BettingGame\Infrastructure\Persistence\TippYearRepository;
@@ -223,6 +225,7 @@ final class Container
 
             // Domain Repositories
             ParticipantRepositoryInterface::class => \DI\autowire(ParticipantRepository::class),
+            ParticipantContactRepositoryInterface::class => \DI\autowire(ParticipantContactRepository::class),
             TippYearRepositoryInterface::class => \DI\autowire(TippYearRepository::class),
             BetPeriodRepositoryInterface::class => \DI\autowire(BetPeriodRepository::class),
             BetRowRepositoryInterface::class => \DI\autowire(BetRowRepository::class),
@@ -279,6 +282,7 @@ final class Container
             Command\RecordFeePaymentHandler::class => \DI\autowire(),
             Command\RegisterParticipantHandler::class => \DI\autowire(),
             Command\RenameParticipantHandler::class => \DI\autowire(),
+            Command\SetParticipantEmailHandler::class => \DI\autowire(),
             Command\SettleOpenFees::class => \DI\autowire(),
             Command\SubmitTicketHandler::class => \DI\autowire(),
             Command\TurnOfYearHandler::class => \DI\autowire(),

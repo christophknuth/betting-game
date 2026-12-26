@@ -76,6 +76,7 @@ final class AuthMiddleware
         $request->setAttribute('username', $username);
         $request->setAttribute('roles', $roles);
         $request->setAttribute('subject', $tokenData['sub'] ?? null);
+        $request->setAttribute('verified_email', $this->keycloakService->getVerifiedEmail($tokenData));
 
         $this->logger->info('User authenticated', [
             'username' => $username,
