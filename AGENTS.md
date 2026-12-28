@@ -49,7 +49,7 @@ registration wrote there.
 
 ## 2. Which documents are current
 
-The project was moved from a sports-betting game to the lottery with commit `f1d0771`
+The project was moved from a sports-betting game to the lottery with commit `e957cf7`
 ("Refocus the project on the Lotto 6aus49 syndicate domain"). The documentation was caught
 up on 2026-07-29.
 
@@ -268,9 +268,9 @@ working and run both before calling a change done.
 
 ### Continuous integration
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on `main`, `Refocus-project`
-and every pull request — in four separate jobs, so that fast feedback does not wait on the
-slowest one:
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push to `main`
+and on every pull request — in four separate jobs, so that fast feedback does not wait on
+the slowest one:
 
 | Job | Scope | Needs |
 |---|---|---|

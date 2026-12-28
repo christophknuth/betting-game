@@ -1686,7 +1686,7 @@ hierarchy and therefore came out as a `500`.
 
 `database/schema.sql` is mounted under `/docker-entrypoint-initdb.d/`, and that directory is
 executed **only with an empty data directory**. The volume `db_data` predated the change of
-course — so since `f1d0771` the stack had been running on the old domain's schema, without
+course — so since `e957cf7` the stack had been running on the old domain's schema, without
 that being noticed anywhere.
 
 Loaded without deleting the volume: `schema.sql` starts with `DROP TABLE IF EXISTS` for
@@ -1813,7 +1813,7 @@ of out of markup.
 
 **The SPA called endpoints that had not existed since the change of course.** Predictions,
 scores and games — every domain request ran into a `404`, only login and logout worked. That
-had been the case since `f1d0771` and was documented in [FRONTEND.md](FRONTEND.md) as a
+had been the case since `e957cf7` and was documented in [FRONTEND.md](FRONTEND.md) as a
 leftover instead of being fixed.
 
 - **Replaced:** `services/api.js` (one method per route in
@@ -1849,7 +1849,7 @@ configuration — both are listed in [FRONTEND.md](FRONTEND.md) under "Open poin
 
 ---
 
-## A working guide for agents (2026-07-29, `de9215b`)
+## A working guide for agents (2026-07-29, `4746fd3`)
 
 [AGENTS.md](AGENTS.md) as the tool-neutral project guide, [CLAUDE.md](CLAUDE.md) for what
 comes on top in this working environment. Contains the status table of which documents were
@@ -1857,7 +1857,7 @@ caught up after the change of course and which were not.
 
 ---
 
-## The token signature is verified (2026-07-29, `9378be8`)
+## The token signature is verified (2026-07-29, `00a7a95`)
 
 **Before this the application read the claims and believed them.** Anyone could issue
 themselves a `participant_id` and the role `admin`; B-15 through B-17 were decoration.
@@ -1875,7 +1875,7 @@ exactly one throttled refetch. Details in [KEYCLOAK.md](KEYCLOAK.md).
 
 ---
 
-## The operations layer (2026-07-28, `b545ec0`)
+## The operations layer (2026-07-28, `f571757`)
 
 OPS-01 through OPS-04: command log, idempotency, audit trail, projections.
 
@@ -1893,7 +1893,7 @@ in the command history.
 
 ---
 
-## The base version over HTTP (2026-07-28, `bd83a0d`)
+## The base version over HTTP (2026-07-28, `68f9bc3`)
 
 The `Kernel` takes over what used to sit in `public/index.php`: routing, authentication, the
 role check, error mapping. `index.php` is now only the bridge to the PHP globals – which
@@ -1908,7 +1908,7 @@ makes the whole chain testable without a web server.
 
 ---
 
-## Commands and queries for B-01 through B-14 (2026-07-28, `444d918`)
+## Commands and queries for B-01 through B-14 (2026-07-28, `68f1bc5`)
 
 Nine command handlers and ten query handlers, plus the nine controllers. Handlers know
 nothing about HTTP; commands answer with `202`, queries with `200`.
@@ -1920,7 +1920,7 @@ rebuild. `EvenSplit` divides money in whole cents and puts the remainder onto th
 
 ---
 
-## Repositories for the lotto aggregates (2026-07-28, `7f4e638`)
+## Repositories for the lotto aggregates (2026-07-28, `0f32700`)
 
 Seven repositories on the shared base `EventSourcedRepository`.
 
@@ -1934,7 +1934,7 @@ Seven repositories on the shared base `EventSourcedRepository`.
 
 ---
 
-## A configurable bet period (2026-07-28, `c554a18`)
+## A configurable bet period (2026-07-28, `236f1fe`)
 
 The fixed "one row per tipp year" becomes the **bet period** (`BetPeriod`): a freely chosen,
 non-overlapping window within the tipp year. The unique key moves from
@@ -1945,7 +1945,7 @@ period = the whole tipp year" reproduces exactly the previous behaviour.
 
 ---
 
-## Schema and domain onto the lotto model (2026-07-28, `5f8f9ea`)
+## Schema and domain onto the lotto model (2026-07-28, `5fe5c07`)
 
 Seven aggregates (`TippYear`, `BetPeriod`, `BetRow`, `Ticket`, `Draw`, `Fee`,
 `Participant`), 14 events, new value objects (`LottoNumbers`, `Superzahl`, `DateRange`,
@@ -1957,7 +1957,7 @@ are ready as [database/schema-e2-sports.sql](database/schema-e2-sports.sql) for 
 
 ---
 
-## The change of course to the lottery syndicate (2026-07-27, `f1d0771`)
+## The change of course to the lottery syndicate (2026-07-27, `e957cf7`)
 
 **The domain had been misunderstood.** The project is not a general sports-betting game but
 the administration of a Lotto 6 aus 49 syndicate. The commit moves the model, the stories and
@@ -2002,7 +2002,7 @@ games, and no longer matched any endpoint. Caught up on 2026-07-29, see the entr
 - The configuration in `config/config.php` and `.env.example` was extended
 
 **Open at the time:** `AuthMiddleware` was not yet called by `public/index.php`; a token
-simulation ran there. Done with `bd83a0d` (kernel) and `9378be8` (signature verification).
+simulation ran there. Done with `68f9bc3` (kernel) and `00a7a95` (signature verification).
 
 ---
 
@@ -2019,7 +2019,7 @@ present PSR-4 and PSR-12.
 - A new test: `tests/Unit/Infrastructure/FileCacheTest.php`
 
 **Open:** the application logic still uses neither. The only users in production are
-`KeycloakKeys` (the cache for the JWKS, since `9378be8`) and `AuthMiddleware` (the logger).
+`KeycloakKeys` (the cache for the JWKS, since `00a7a95`) and `AuthMiddleware` (the logger).
 Details in [PSR.md](PSR.md).
 
 ---

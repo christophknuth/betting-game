@@ -386,7 +386,7 @@ Plus `ext-pdo` and `ext-json`. **Development:** `phpunit/phpunit: ^11.0`,
 
 ## Leftovers in the repository
 
-The change of course to the lottery domain (`f1d0771`) did not take everything along:
+The change of course to the lottery domain (`e957cf7`) did not take everything along:
 
 | What | State |
 |---|---|
