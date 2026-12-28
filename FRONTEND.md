@@ -14,7 +14,7 @@ Setup notes are in [`frontend/README.md`](frontend/README.md), the auth details 
 
 > **Prehistory.** Until 2026-07-29 this documented an SPA of the old sports-betting game
 > (predictions, scores, games). Those endpoints have not existed since the change of course
-> to the lottery (`f1d0771`); every domain request ran into a `404`. The SPA has been moved
+> to the lottery (`e957cf7`); every domain request ran into a `404`. The SPA has been moved
 > onto the current API — views, router and API client were replaced, auth store and Keycloak
 > wrapper stayed.
 

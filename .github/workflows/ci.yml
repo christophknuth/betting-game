@@ -5,7 +5,7 @@ name: CI
 
 on:
   push:
-    branches: [main, Refocus-project]
+    branches: [main]
   pull_request:
 
 jobs:
